@@ -28,7 +28,174 @@ TIME_MULT = {
 }
 
 REVERSE_CACHE = {}
-REVERSE_HEADERS = {"User-Agent": "used-search-pwa", "Accept-Language": "ko"}
+REVERSE_HEADERS = {
+    "User-Agent": "used-search-pwa/1.0 (https://used-search.onrender.com)",
+    "Accept-Language": "ko",
+}
+
+REGION_SHORT = {
+    "서울특별시": "서울", "부산광역시": "부산", "대구광역시": "대구", "인천광역시": "인천",
+    "광주광역시": "광주", "대전광역시": "대전", "울산광역시": "울산", "세종특별자치시": "세종",
+    "경기도": "경기", "강원도": "강원", "강원특별자치도": "강원",
+    "충청북도": "충북", "충청남도": "충남", "전라북도": "전북", "전북특별자치도": "전북",
+    "전라남도": "전남", "경상북도": "경북", "경상남도": "경남",
+    "제주도": "제주", "제주특별자치도": "제주",
+}
+
+
+def short_region_name(name: str) -> str:
+    """'대구광역시' → '대구', '경상남도' → '경남'처럼 시·도 이름을 짧게 정리한다."""
+    s = (name or "").strip()
+    if not s:
+        return ""
+    if s in REGION_SHORT:
+        return REGION_SHORT[s]
+    for suffix in ("특별자치시", "특별자치도", "광역시", "특별시"):
+        if s.endswith(suffix) and len(s) > len(suffix):
+            return s[: -len(suffix)]
+    if s.endswith("도") and len(s) > 1:
+        return s[:-1]
+    return s
+
+
+def join_region_parts(*parts: str) -> str:
+    """'대구', '북구', '침산동'을 '대구 북구 침산동'으로 합친다. 중복은 건너뛴다."""
+    out = []
+    seen = set()
+    for p in parts:
+        p = (p or "").strip()
+        if not p:
+            continue
+        key = short_region_name(p)
+        if p in out or key in seen:
+            continue
+        out.append(p)
+        seen.add(key)
+    return " ".join(out)
+
+
+def region_from_nominatim(addr: dict) -> dict:
+    """Nominatim address에서 '대구 북구 침산동' 형태의 지역명을 만든다."""
+    top = short_region_name(addr.get("city") or addr.get("province") or addr.get("state") or "")
+    district = ""
+    for cand in (addr.get("borough"), addr.get("city_district"), addr.get("county"), addr.get("district")):
+        c = (cand or "").strip()
+        if c and short_region_name(c) != top:
+            district = c
+            break
+    dong = ""
+    for cand in (
+        addr.get("suburb"), addr.get("quarter"), addr.get("neighbourhood"),
+        addr.get("town"), addr.get("village"), addr.get("hamlet"),
+    ):
+        c = (cand or "").strip()
+        if c and short_region_name(c) not in (top, short_region_name(district)):
+            dong = c
+            break
+    return {
+        "region": join_region_parts(top, district, dong),
+        "city": top,
+        "district": district,
+        "dong": dong,
+    }
+
+
+def region_from_bigdatacloud(data: dict) -> dict:
+    """BigDataCloud 역지오코딩 응답에서 '대구 북구 침산3동' 형태의 지역명을 만든다."""
+    if str(data.get("countryCode") or "").upper() != "KR":
+        return {"region": "", "city": "", "district": "", "dong": ""}
+    admins = (data.get("localityInfo") or {}).get("administrative") or []
+    by_level = {}
+    for a in admins:
+        name = str(a.get("name") or "").strip()
+        lvl = a.get("adminLevel")
+        if name and isinstance(lvl, int):
+            by_level.setdefault(lvl, [])
+            if name not in by_level[lvl]:
+                by_level[lvl].append(name)
+
+    top = short_region_name(data.get("principalSubdivision") or data.get("city") or "")
+    district = ""
+    for lvl in (6, 7, 5):
+        for name in by_level.get(lvl, []):
+            if short_region_name(name) != top:
+                district = name
+                break
+        if district:
+            break
+    dong = ""
+    for lvl in sorted(lv for lv in by_level if lv >= 8):
+        for name in by_level[lvl]:
+            if short_region_name(name) not in (top, short_region_name(district)):
+                dong = name
+                break
+        if dong:
+            break
+    if not dong:
+        loc = str(data.get("locality") or "").strip()
+        if loc and short_region_name(loc) not in (top, short_region_name(district)):
+            dong = loc
+    return {
+        "region": join_region_parts(top, district, dong),
+        "city": top,
+        "district": district,
+        "dong": dong,
+    }
+
+
+def reverse_lookup(lat: float, lon: float):
+    """역지오코딩. Nominatim 우선, 실패하면 BigDataCloud로 보완한다."""
+    try:
+        r = requests.get(
+            "https://nominatim.openstreetmap.org/reverse",
+            params={
+                "format": "jsonv2", "lat": lat, "lon": lon, "zoom": 16,
+                "addressdetails": 1, "accept-language": "ko",
+            },
+            headers=REVERSE_HEADERS,
+            timeout=7,
+        )
+        if r.status_code == 200:
+            data = r.json() or {}
+            parts = region_from_nominatim(data.get("address") or {})
+            if parts["region"]:
+                return {
+                    "ok": True,
+                    "region": parts["region"],
+                    "district": parts["district"],
+                    "dong": parts["dong"],
+                    "city": parts["city"],
+                    "display": data.get("display_name") or "",
+                    "lat": lat,
+                    "lon": lon,
+                }
+    except Exception:
+        pass
+
+    try:
+        r = requests.get(
+            "https://api.bigdatacloud.net/data/reverse-geocode-client",
+            params={"latitude": lat, "longitude": lon, "localityLanguage": "ko"},
+            headers=REVERSE_HEADERS,
+            timeout=6,
+        )
+        if r.status_code == 200:
+            data = r.json() or {}
+            parts = region_from_bigdatacloud(data)
+            if parts["region"]:
+                return {
+                    "ok": True,
+                    "region": parts["region"],
+                    "district": parts["district"],
+                    "dong": parts["dong"],
+                    "city": parts["city"],
+                    "display": "",
+                    "lat": lat,
+                    "lon": lon,
+                }
+    except Exception:
+        pass
+    return None
 
 
 def time_to_seconds(t: str) -> int:
@@ -211,59 +378,23 @@ def reverse_geo():
     if not (-90 <= lat <= 90 and -180 <= lon <= 180):
         return jsonify(ok=False, error="좌표 범위가 올바르지 않아요.", region=""), 400
 
-    fallback = f"{lat:.4f},{lon:.4f}"
     key = (round(lat, 3), round(lon, 3))
     cached = REVERSE_CACHE.get(key)
     if cached:
         return jsonify(**cached)
 
-    result = None
-    try:
-        r = requests.get(
-            "https://nominatim.openstreetmap.org/reverse",
-            params={"format": "jsonv2", "lat": lat, "lon": lon, "zoom": 16, "accept-language": "ko"},
-            headers=REVERSE_HEADERS,
-            timeout=4,
-        )
-        if r.status_code == 200:
-            data = r.json() or {}
-            addr = data.get("address") or {}
-            city = addr.get("city") or addr.get("province") or addr.get("state") or ""
-            district = (
-                addr.get("city_district") or addr.get("borough") or addr.get("county") or addr.get("district") or ""
-            )
-            dong = (
-                addr.get("suburb") or addr.get("quarter") or addr.get("neighbourhood")
-                or addr.get("village") or addr.get("town") or addr.get("hamlet") or ""
-            )
-            region = " ".join(p for p in (district, dong) if p) or city or (data.get("display_name") or "").split(",")[0].strip()
-            if region:
-                result = {
-                    "ok": True,
-                    "region": region,
-                    "district": district,
-                    "dong": dong,
-                    "city": city,
-                    "display": data.get("display_name") or "",
-                    "lat": lat,
-                    "lon": lon,
-                }
-    except Exception:
-        result = None
-
+    result = reverse_lookup(lat, lon)
     if result is None:
-        fallback_result = {
-            "ok": False,
-            "region": fallback,
-            "district": "",
-            "dong": "",
-            "city": "",
-            "display": "",
-            "lat": lat,
-            "lon": lon,
-            "error": "역지오코딩 실패",
-        }
-        return jsonify(**fallback_result)
+        # 실패 시 위도·경도 숫자 fallback은 절대 내려 주지 않는다.
+        return jsonify(
+            ok=False,
+            region="",
+            district="",
+            dong="",
+            city="",
+            display="",
+            error="주소 변환에 실패했어요",
+        )
 
     if len(REVERSE_CACHE) > 300:
         REVERSE_CACHE.clear()

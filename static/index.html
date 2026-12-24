@@ -431,7 +431,9 @@ body { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
   function getGeo() {
     try {
       const g = JSON.parse(localStorage.getItem(GEO_KEY) || 'null');
-      return (g && typeof g.lat === 'number' && typeof g.lon === 'number') ? g : null;
+      if (!(g && typeof g.lat === 'number' && typeof g.lon === 'number')) return null;
+      if (g.region && isCoordText(g.region)) g.region = '';
+      return g;
     } catch (e) { return null; }
   }
   function regionTokens() {
@@ -767,11 +769,23 @@ body { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
 
   async function reverseRegion(lat, lon) {
     try {
-      const res = await fetch(`/api/reverse?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`);
+      const res = await fetch(`/api/reverse?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`, { cache: 'no-store' });
       if (!res.ok) return null;
       const d = await res.json();
-      return (d && d.region) ? d : null;
+      return d || null;
     } catch (e) { return null; }
+  }
+
+  // 위도·경도 숫자(예: "35.8878,128.5897")는 지역명으로 쓰지 않는다.
+  function isCoordText(s) {
+    const t = String(s || '').trim();
+    return !!t && /^[-+]?\d/.test(t);
+  }
+  function cleanRegionName(rev) {
+    if (!rev || rev.ok === false) return '';
+    const r = String(rev.region || '').trim();
+    if (!r || isCoordText(r)) return '';
+    return r;
   }
 
   function useMyLocation() {
@@ -784,16 +798,22 @@ body { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
       const lat = Number(pos.coords.latitude.toFixed(6));
       const lon = Number(pos.coords.longitude.toFixed(6));
       const rev = await reverseRegion(lat, lon);
-      const okRev = !!(rev && rev.ok !== false && rev.region && !/^-?\d/.test(rev.region));
-      const region = okRev ? rev.region : `${lat.toFixed(4)},${lon.toFixed(4)}`;
-      try { localStorage.setItem(GEO_KEY, JSON.stringify({ lat, lon, region: okRev ? rev.region : '', ts: Date.now() })); } catch (e) {}
-      document.getElementById('region-input').value = region;
-      try { localStorage.setItem('used_last_region', region); } catch (e) {}
+      const region = cleanRegionName(rev);
       btn.classList.remove('busy');
       label.textContent = '내 위치';
+      if (!region) {
+        // 실패 시 위도·경도 숫자를 입력칸에 채우지 않는다.
+        const input = document.getElementById('region-input');
+        if (isCoordText(input.value)) input.value = '';
+        toast('주소를 불러오지 못했어요. 직접 입력해 주세요.');
+        return;
+      }
+      try { localStorage.setItem(GEO_KEY, JSON.stringify({ lat, lon, region, ts: Date.now() })); } catch (e) {}
+      document.getElementById('region-input').value = region;
+      try { localStorage.setItem('used_last_region', region); } catch (e) {}
       btn.classList.add('active');
       document.getElementById('sort-sel').value = 'distance';
-      toast(okRev ? `현재 위치 반영: ${region} · 거리순` : `좌표 반영: ${region} · 거리순`);
+      toast(`현재 위치 반영: ${region} · 거리순`);
       if (isLeoContext()) { renderLeoResults(); return; }
       if (document.getElementById('q-input').value.trim()) doSearch();
     }, (err) => {
@@ -907,7 +927,12 @@ body { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
   try {
     document.getElementById('q-input').value = '';
     const lr = localStorage.getItem('used_last_region');
-    if (lr) document.getElementById('region-input').value = lr;
+    if (lr && !isCoordText(lr)) {
+      document.getElementById('region-input').value = lr;
+    } else if (lr) {
+      // 예전 버전이 저장해 둔 위도·경도 숫자 문자열은 버린다.
+      try { localStorage.removeItem('used_last_region'); } catch (e) {}
+    }
     const lp = localStorage.getItem('used_last_platform');
     if (lp) document.getElementById('platform-sel').value = lp;
     if (getGeo()) document.getElementById('btn-geo').classList.add('active');
