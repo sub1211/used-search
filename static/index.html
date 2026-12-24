@@ -98,6 +98,23 @@ body { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
 }
 .chk-label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; min-height: 32px; }
 
+/* Location row (region input + 내 위치 button) */
+.loc-row { display: flex; gap: 6px; margin-top: 6px; }
+.loc-row input {
+  flex: 1; min-width: 0; min-height: 40px;
+  background: var(--bg); color: var(--text);
+  border: 1px solid var(--border); border-radius: 10px;
+  padding: 6px 10px; font-size: 13px; font-family: inherit;
+}
+.loc-row input:focus { border-color: var(--accent); outline: none; }
+.btn-loc {
+  flex: 0 0 auto; min-height: 40px; padding: 6px 12px;
+  font-size: 12.5px; border-radius: 10px; white-space: nowrap;
+}
+.btn-loc .glyph { width: 15px; height: 15px; }
+.btn-loc.busy { opacity: .6; pointer-events: none; }
+.btn-loc.active { border-color: var(--accent); color: var(--accent); }
+
 /* Quick chips */
 .chips { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 4px; margin-top: 8px; }
 .chip {
@@ -153,16 +170,26 @@ body { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
   padding: 11px 0; border-bottom: 1px solid var(--border);
 }
 .item:last-child { border-bottom: 0; padding-bottom: 2px; }
+.thumb {
+  flex: 0 0 72px; width: 72px; height: 72px; border-radius: 12px;
+  overflow: hidden; background: var(--pill-bg); border: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: center;
+}
+.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.thumb svg { width: 30px; height: 30px; color: var(--muted); opacity: .55; }
 .item-main { flex: 1; min-width: 0; }
 .item-title {
   display: block; font-size: 14px; font-weight: 700; color: var(--text);
   text-decoration: none; margin-bottom: 4px;
   word-break: break-word;
 }
+.item.viewed .item-title { color: var(--muted); }
+.item.viewed .thumb { opacity: .68; }
 .item-meta { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
 .badge {
   font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 5px; color: #fff;
 }
+.b-viewed { background: var(--pill-bg); color: var(--muted); border: 1px solid var(--border); font-weight: 700; }
 .b-joongna { background: var(--joongna); }
 .b-daangn { background: var(--daangn); }
 .b-bunjang { background: var(--bunjang); }
@@ -217,6 +244,15 @@ body { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
     <circle cx="12" cy="12" r="10"></circle>
     <polyline points="8 12.5 11 15.5 16 9.5"></polyline>
   </symbol>
+  <symbol id="glyph-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"></path>
+    <circle cx="12" cy="10" r="3"></circle>
+  </symbol>
+  <symbol id="glyph-photo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="3" y="5" width="18" height="14" rx="2.5"></rect>
+    <circle cx="9" cy="11" r="2"></circle>
+    <path d="M21 16l-5-5-6 6"></path>
+  </symbol>
 </svg>
 <div class="wrap">
   <div class="top-head">
@@ -239,6 +275,7 @@ body { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
         <select id="sort-sel">
           <option value="low" selected>최저가순</option>
           <option value="recent">최신순</option>
+          <option value="distance">거리순</option>
           <option value="high">최고가순</option>
         </select>
         <select id="platform-sel" aria-label="플랫폼 선택">
@@ -254,7 +291,13 @@ body { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
           <input type="checkbox" id="hide-bait" checked>
           <span>3,000원 이하 미끼·업체글 숨기기</span>
         </label>
-        <input id="region-input" type="text" value="" placeholder="지역(예: 대구)" style="width:110px;min-height:32px;padding:4px 8px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:12px;">
+      </div>
+      <div class="loc-row">
+        <input id="region-input" type="text" value="" placeholder="지역(예: 대구)" aria-label="지역">
+        <button type="button" class="btn btn-loc" id="btn-geo" aria-label="현재 위치로 지역 설정">
+          <svg class="glyph" aria-hidden="true"><use href="#glyph-pin"></use></svg>
+          <span id="btn-geo-label">내 위치</span>
+        </button>
       </div>
       <div class="recent-head">
         <span class="recent-label">최근 검색</span>
@@ -270,8 +313,9 @@ body { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
       </div>
       <div id="platform-open" class="platform-open hidden"></div>
       <div class="stats hidden" id="stats-strip"></div>
+      <div class="notice hidden" id="geo-notice"></div>
       <div id="results-box">
-        <div class="empty">검색어를 입력하고 <strong>검색</strong>을 누르면 중고나라 판매중 매물을 바로 불러와요!<br><span style="font-size:12px;">당근·번개장터·네이버 중고카페는 위 <strong>플랫폼</strong>에서 골라 검색하면 바로 열기 버튼이 나타나요.</span></div>
+        <div class="empty">검색어를 입력하고 <strong>검색</strong>을 누르면 매물을 불러와요.<br><span style="font-size:12px;">당근·번개장터·네이버 중고카페는 위 <strong>플랫폼</strong>에서 골라 검색하면 바로 열기 버튼이 나타나요.</span></div>
       </div>
     </div>
   </section>
@@ -322,7 +366,6 @@ body { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
 
 <script>
 (() => {
-  const DEFAULT_CHIPS = ['전기히터', '아이폰 15', '카라비너', '맥세이프 그립톡', '에어팟'];
   const TIPS = [
     { id: 't1', t: '시세보다 30% 이상 싸면 의심하기', d: '급처·이사 핑계 + 선입금 유도는 대표 사기 패턴이에요.' },
     { id: 't2', t: '더치트·경찰청 계좌/번호 조회', d: '입금 전 판매자 연락처와 계좌번호를 반드시 확인하세요.' },
@@ -334,6 +377,9 @@ body { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
   let leoData = null;
   let hideBaitTouched = false;
   const PF_NAMES = { daangn: '당근', bunjang: '번개장터', joongna: '중고나라', naver: '네이버 중고카페' };
+  const VIEWED_KEY = 'used_viewed_v1';
+  const VIEWED_MAX = 200;
+  const GEO_KEY = 'used_geo_v1';
 
   function fmt(n) {
     if (typeof n !== 'number' || isNaN(n)) return '가격문의';
@@ -355,6 +401,123 @@ body { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
     return 'b-etc';
   }
 
+  // ---- 열람함 (본 매물 구분) ----
+  let viewedSet = new Set(getViewed());
+  function getViewed() {
+    try {
+      const a = JSON.parse(localStorage.getItem(VIEWED_KEY) || '[]');
+      return Array.isArray(a) ? a.filter(x => typeof x === 'string') : [];
+    } catch (e) { return []; }
+  }
+  function markViewed(url) {
+    if (!url) return;
+    try {
+      const arr = [url, ...getViewed().filter(u => u !== url)].slice(0, VIEWED_MAX);
+      localStorage.setItem(VIEWED_KEY, JSON.stringify(arr));
+      viewedSet = new Set(arr);
+    } catch (e) {}
+  }
+  function syncViewedFromStorage() {
+    viewedSet = new Set(getViewed());
+    applyViewedDom();
+  }
+  function applyViewedDom() {
+    document.querySelectorAll('.item[data-url]').forEach(el => {
+      if (!el.dataset.url || !viewedSet.has(el.dataset.url)) return;
+      el.classList.add('viewed');
+      const b = el.querySelector('.viewed-badge');
+      if (b) b.classList.remove('hidden');
+    });
+  }
+
+  // ---- 현재 위치 / 거리순 ----
+  function getGeo() {
+    try {
+      const g = JSON.parse(localStorage.getItem(GEO_KEY) || 'null');
+      return (g && typeof g.lat === 'number' && typeof g.lon === 'number') ? g : null;
+    } catch (e) { return null; }
+  }
+  function regionTokens() {
+    const raw = (document.getElementById('region-input').value || '').trim();
+    const geo = getGeo();
+    const parts = raw.split(/[\s,]+/).filter(Boolean);
+    if (geo && geo.region) {
+      geo.region.split(/[\s,]+/).filter(Boolean).forEach(p => { if (!parts.includes(p)) parts.push(p); });
+    }
+    return parts;
+  }
+  function regionRank(it) {
+    const reg = String(it.region || '').trim();
+    const toks = regionTokens();
+    if (!toks.length) return reg ? 0 : 1;
+    if (!reg) return 3;
+    for (const t of toks) { if (reg.includes(t) || t.includes(reg)) return 0; }
+    return 1;
+  }
+  function sortByDistance(arr) {
+    // 안정 정렬: 동/구 일치 → 지역만 있는 매물 → 위치 미제공
+    return arr.slice().sort((a, b) => regionRank(a) - regionRank(b));
+  }
+  function renderGeoNotice(items) {
+    const box = document.getElementById('geo-notice');
+    if (document.getElementById('sort-sel').value !== 'distance') {
+      box.classList.add('hidden');
+      box.innerHTML = '';
+      return;
+    }
+    const withRegion = items.filter(it => String(it.region || '').trim()).length;
+    const hasUserLoc = regionTokens().length > 0;
+    const hasJoongna = items.some(it => it.market === '중고나라');
+    let msg = '위치 정보가 있는 매물을 우선 정렬했어요.';
+    if (!withRegion) {
+      msg += ' 다만 이 결과에는 지역 정보가 있는 매물이 없어요.';
+      if (hasJoongna) msg += ' 중고나라 검색 결과는 대부분 전국 택배 거래라 지역 정보가 없을 수 있어요.';
+    } else {
+      if (!hasUserLoc) msg += ' 지역이나 <strong>내 위치</strong>를 설정하면 동/구가 일치하는 매물이 먼저 와요.';
+      if (hasJoongna) msg += ' 중고나라 매물은 대부분 전국 택배 거래라 지역 정보가 없어 뒤에 배치돼요.';
+    }
+    box.classList.remove('hidden');
+    box.innerHTML = `<strong>거리순</strong> · ${msg}`;
+  }
+
+  function thumbHtml(it) {
+    const t = String((it && it.thumb) || '').trim();
+    if (/^https:\/\//i.test(t)) {
+      return `<div class="thumb"><img src="${esc(t)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="window.__thumbFail(this)"></div>`;
+    }
+    return '<div class="thumb"><svg aria-hidden="true"><use href="#glyph-photo"></use></svg></div>';
+  }
+
+  function itemCard(it, idx, mode) {
+    const url = it.url || '';
+    const viewed = !!url && viewedSet.has(url);
+    const title = url
+      ? `<a class="item-title" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="눌러서 매물/앱 열기" data-view-url="${esc(url)}">${esc(it.title)}</a>`
+      : `<div class="item-title">${esc(it.title)}</div>`;
+    const meta = [
+      `<span class="badge ${badgeClass(it.market)}">${esc(it.market)}</span>`,
+      `<span class="badge b-viewed viewed-badge${viewed ? '' : ' hidden'}">열람함</span>`,
+      (mode === 'saved' && idx === 0 && it.price) ? '<span style="color:#059669;font-weight:800;">최저가</span>' : '',
+      it.region ? `<span>${esc(it.region)}</span>` : '',
+      it.time ? `<span class="mono">${esc(it.time)}</span>` : '',
+    ].join('');
+    const action = mode === 'saved'
+      ? `<button class="btn btn-sm" data-del-id="${esc(it.id)}">삭제</button>`
+      : `<button class="btn btn-sm" data-save-idx="${idx}">+ 비교</button>`;
+    return `
+      <div class="item${viewed ? ' viewed' : ''}" data-url="${esc(url)}">
+        ${thumbHtml(it)}
+        <div class="item-main">
+          ${title}
+          <div class="item-meta">${meta}</div>
+        </div>
+        <div class="item-actions">
+          <span class="item-price mono">${fmt(it.price)}</span>
+          ${action}
+        </div>
+      </div>`;
+  }
+
   function getSaved() {
     try { return JSON.parse(localStorage.getItem('used_saved_v1') || '[]'); } catch (e) { return []; }
   }
@@ -370,7 +533,7 @@ body { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
         return Array.isArray(a) ? a : [];
       }
     } catch (e) {}
-    return DEFAULT_CHIPS;
+    return [];
   }
   function pushRecent(q) {
     const arr = [q, ...getRecents().filter(x => x !== q)].slice(0, 8);
@@ -428,19 +591,19 @@ body { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
     renderPlatformOpen(getPlatform());
   }
 
-  function timeToMinutes(t) {
-    if (!t) return 1e9;
-    if (t.indexOf('방금') >= 0) return 0;
-    const m = String(t).match(/(\d+)\s*(분|시간|일|주|개월|달|년)/);
-    if (!m) return 1e9;
-    const mult = { '분': 1, '시간': 60, '일': 1440, '주': 10080, '개월': 43200, '달': 43200, '년': 525600 }[m[2]] || 1;
+  function timeToSeconds(t) {
+    if (!t) return 1e12;
+    if (String(t).indexOf('방금') >= 0) return 0;
+    const m = String(t).match(/(\d+)\s*(초|분|시간|일|주|개월|달|년)/);
+    if (!m) return 1e12;
+    const mult = { '초': 1, '분': 60, '시간': 3600, '일': 86400, '주': 604800, '개월': 2592000, '달': 2592000, '년': 31536000 }[m[2]] || 1;
     return parseInt(m[1], 10) * mult;
   }
 
   function isLeoContext() {
     if (!leoData) return false;
     const q = (document.getElementById('q-input').value || '').trim();
-    return q === '' || q === leoData.query;
+    return q !== '' && q === leoData.query;
   }
 
   function getLeoFiltered() {
@@ -459,7 +622,8 @@ body { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
     if (minP > 0) arr = arr.filter(it => typeof it.price === 'number' && it.price >= minP);
     if (maxP > 0) arr = arr.filter(it => typeof it.price === 'number' && it.price <= maxP);
     if (sort === 'high') arr.sort((a, b) => (b.price == null ? -1 : b.price) - (a.price == null ? -1 : a.price));
-    else if (sort === 'recent') arr.sort((a, b) => timeToMinutes(a.time) - timeToMinutes(b.time) || (a.price == null ? 1e12 : a.price) - (b.price == null ? 1e12 : b.price));
+    else if (sort === 'recent') arr.sort((a, b) => timeToSeconds(a.time) - timeToSeconds(b.time) || (a.price == null ? 1e12 : a.price) - (b.price == null ? 1e12 : b.price));
+    else if (sort === 'distance') arr = sortByDistance(arr);
     else arr.sort((a, b) => (a.price == null ? 1e12 : a.price) - (b.price == null ? 1e12 : b.price));
     return arr;
   }
@@ -477,47 +641,33 @@ body { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
     if (leoData.updatedAt) subParts.push(`${leoData.updatedAt} 기준`);
     document.getElementById('res-sub').textContent = subParts.join(' · ');
     document.getElementById('stats-strip').classList.add('hidden');
+    renderGeoNotice(items);
     const box = document.getElementById('results-box');
     if (!items.length) {
       box.innerHTML = '<div class="empty">조건에 맞는 매물이 없어요. 필터나 가격 범위를 조정해 보세요.</div>';
       return;
     }
-    box.innerHTML = items.map((it, idx) => `
-      <div class="item">
-        <div class="item-main">
-          <a class="item-title" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer" title="눌러서 매물/앱 열기">${esc(it.title)}</a>
-          <div class="item-meta">
-            <span class="badge ${badgeClass(it.market)}">${esc(it.market)}</span>
-            ${it.region ? `<span>${esc(it.region)}</span>` : ''}
-            ${it.time ? `<span>${esc(it.time)}</span>` : ''}
-          </div>
-        </div>
-        <div class="item-actions">
-          <span class="item-price mono">${fmt(it.price)}</span>
-          <button class="btn btn-sm" data-save-idx="${idx}">+ 비교</button>
-        </div>
-      </div>
-    `).join('');
+    box.innerHTML = items.map((it, idx) => itemCard(it, idx, 'result')).join('');
   }
 
-  async function loadLeoResults() {
+  async function ensureLeoFor(q) {
+    // 초기 화면에는 불러오지 않고, 사용자가 검색할 때만 통합 목록을 확인한다.
+    if (leoData) return leoData.query === q;
     try {
       const res = await fetch('/api/leo-results', { cache: 'no-store' });
-      if (!res.ok) return;
+      if (!res.ok) return false;
       const data = await res.json();
-      if (!data || !Array.isArray(data.items) || !data.items.length) return;
+      if (!data || !Array.isArray(data.items) || !data.items.length) return false;
       leoData = data;
-      document.getElementById('platform-sel').value = 'all';
-      if (!hideBaitTouched) document.getElementById('hide-bait').checked = false;
-      renderLeoResults();
-    } catch (e) {}
+      return data.query === q;
+    } catch (e) { return false; }
   }
 
   async function doSearch() {
     const q = (document.getElementById('q-input').value || '').trim();
     if (!q) { toast('검색어를 입력해 주세요'); return; }
     pushRecent(q);
-    if (leoData && q === leoData.query) {
+    if (await ensureLeoFor(q)) {
       if (!hideBaitTouched) document.getElementById('hide-bait').checked = false;
       renderLeoResults();
       return;
@@ -537,6 +687,7 @@ body { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
       document.getElementById('res-heading').textContent = `${nm} "${q}"`;
       document.getElementById('res-sub').textContent = '원탭 다이렉트 이동';
       document.getElementById('stats-strip').classList.add('hidden');
+      document.getElementById('geo-notice').classList.add('hidden');
       document.getElementById('results-box').innerHTML = `
         <div style="padding:8px 0 4px;">
           <a class="m-link ${link ? link.cls : ''}" href="${link ? link.url : '#'}" target="_blank" rel="noopener noreferrer" style="margin-bottom:10px;">
@@ -578,6 +729,7 @@ body { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
         return;
       }
       lastItems = data.items || [];
+      if (sort === 'distance') lastItems = sortByDistance(lastItems);
       document.getElementById('res-heading').textContent = `중고나라 "${q}"`;
       document.getElementById('res-sub').textContent = `${lastItems.length}건`;
 
@@ -592,25 +744,12 @@ body { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
         `;
       }
 
+      renderGeoNotice(lastItems);
       if (!lastItems.length) {
         document.getElementById('results-box').innerHTML = '<div class="empty">조건에 맞는 매물이 없어요. 가격 범위를 넓히거나 미끼글 숨기기를 꺼 보세요.</div>';
         return;
       }
-      document.getElementById('results-box').innerHTML = lastItems.map((it, idx) => `
-        <div class="item">
-          <div class="item-main">
-            <a class="item-title" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer" title="눌러서 매물/앱 열기">${esc(it.title)}</a>
-            <div class="item-meta">
-              <span class="badge ${badgeClass(it.market)}">${esc(it.market)}</span>
-              ${it.time ? `<span>${esc(it.time)}</span>` : ''}
-            </div>
-          </div>
-          <div class="item-actions">
-            <span class="item-price mono">${fmt(it.price)}</span>
-            <button class="btn btn-sm" data-save-idx="${idx}">+ 비교</button>
-          </div>
-        </div>
-      `).join('');
+      document.getElementById('results-box').innerHTML = lastItems.map((it, idx) => itemCard(it, idx, 'result')).join('');
     } catch (e) {
       document.getElementById('res-heading').textContent = '연결 실패';
       document.getElementById('results-box').innerHTML = '<div class="err">네트워크가 잠시 불안정해요. 다시 검색해 주세요.</div>';
@@ -624,21 +763,7 @@ body { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
     const box = document.getElementById('saved-list');
     if (!arr.length) { box.innerHTML = ''; empty.classList.remove('hidden'); return; }
     empty.classList.add('hidden');
-    box.innerHTML = arr.map((it, idx) => `
-      <div class="item">
-        <div class="item-main">
-          ${it.url ? `<a class="item-title" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">${esc(it.title)}</a>` : `<div class="item-title">${esc(it.title)}</div>`}
-          <div class="item-meta">
-            <span class="badge ${badgeClass(it.market)}">${esc(it.market)}</span>
-            ${idx === 0 && it.price ? '<span style="color:#059669;font-weight:800;">최저가</span>' : ''}
-          </div>
-        </div>
-        <div class="item-actions">
-          <span class="item-price mono">${fmt(it.price)}</span>
-          <button class="btn btn-sm" data-del-id="${esc(it.id)}">삭제</button>
-        </div>
-      </div>
-    `).join('');
+    box.innerHTML = arr.map((it, idx) => itemCard(it, idx, 'saved')).join('');
   }
 
   function renderTips() {
@@ -650,16 +775,74 @@ body { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
     `).join('');
   }
 
+  // ---- 내 위치 버튼 / 역지오코딩 ----
+  window.__thumbFail = function (img) {
+    const box = img && img.parentNode;
+    if (box) box.innerHTML = '<svg aria-hidden="true"><use href="#glyph-photo"></use></svg>';
+  };
+
+  async function reverseRegion(lat, lon) {
+    try {
+      const res = await fetch(`/api/reverse?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`);
+      if (!res.ok) return null;
+      const d = await res.json();
+      return (d && d.region) ? d : null;
+    } catch (e) { return null; }
+  }
+
+  function useMyLocation() {
+    const btn = document.getElementById('btn-geo');
+    const label = document.getElementById('btn-geo-label');
+    if (!navigator.geolocation) { toast('이 브라우저에서는 위치 기능을 사용할 수 없어요'); return; }
+    btn.classList.add('busy');
+    label.textContent = '확인 중…';
+    navigator.geolocation.getCurrentPosition(async (pos) => {
+      const lat = Number(pos.coords.latitude.toFixed(6));
+      const lon = Number(pos.coords.longitude.toFixed(6));
+      const rev = await reverseRegion(lat, lon);
+      const okRev = !!(rev && rev.ok !== false && rev.region && !/^-?\d/.test(rev.region));
+      const region = okRev ? rev.region : `${lat.toFixed(4)},${lon.toFixed(4)}`;
+      try { localStorage.setItem(GEO_KEY, JSON.stringify({ lat, lon, region: okRev ? rev.region : '', ts: Date.now() })); } catch (e) {}
+      document.getElementById('region-input').value = region;
+      try { localStorage.setItem('used_last_region', region); } catch (e) {}
+      btn.classList.remove('busy');
+      label.textContent = '내 위치';
+      btn.classList.add('active');
+      document.getElementById('sort-sel').value = 'distance';
+      toast(okRev ? `현재 위치 반영: ${region} · 거리순` : `좌표 반영: ${region} · 거리순`);
+      refreshPlatformOpen();
+      if (isLeoContext()) { renderLeoResults(); return; }
+      if (document.getElementById('q-input').value.trim()) doSearch();
+    }, (err) => {
+      btn.classList.remove('busy');
+      label.textContent = '내 위치';
+      if (err && err.code === 1) toast('위치 권한이 꺼져 있어요. 브라우저에서 위치를 허용해 주세요');
+      else if (err && err.code === 3) toast('위치 확인 시간이 초과됐어요. 다시 눌러 주세요');
+      else toast('현재 위치를 확인하지 못했어요');
+    }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 });
+  }
+
   // Events
   document.getElementById('btn-search').addEventListener('click', doSearch);
   document.getElementById('q-input').addEventListener('keydown', e => { if (e.key === 'Enter') doSearch(); });
   document.getElementById('q-input').addEventListener('input', refreshPlatformOpen);
   document.getElementById('region-input').addEventListener('input', refreshPlatformOpen);
+  document.getElementById('region-input').addEventListener('change', () => {
+    if (document.getElementById('sort-sel').value === 'distance') {
+      if (isLeoContext()) { renderLeoResults(); return; }
+      if (document.getElementById('q-input').value.trim()) doSearch();
+    }
+  });
   document.getElementById('sort-sel').addEventListener('change', () => {
+    if (document.getElementById('sort-sel').value === 'distance') {
+      const hasLoc = !!((document.getElementById('region-input').value || '').trim() || getGeo());
+      toast(hasLoc ? '위치 정보가 있는 매물을 우선 정렬했어요' : '지역이나 내 위치를 먼저 설정해 주세요');
+    }
     if (isLeoContext()) { renderLeoResults(); return; }
     refreshPlatformOpen();
     if (document.getElementById('q-input').value.trim()) doSearch();
   });
+  document.getElementById('btn-geo').addEventListener('click', useMyLocation);
   document.getElementById('platform-sel').addEventListener('change', () => {
     try { localStorage.setItem('used_last_platform', getPlatform()); } catch (e) {}
     if (isLeoContext()) { renderLeoResults(); return; }
@@ -690,21 +873,42 @@ body { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
   });
 
   document.getElementById('results-box').addEventListener('click', e => {
+    const link = e.target.closest('a.item-title[data-view-url]');
+    if (link) {
+      markViewed(link.dataset.viewUrl);
+      applyViewedDom();
+      return;
+    }
     const btn = e.target.closest('[data-save-idx]');
     if (!btn) return;
     const it = lastItems[parseInt(btn.dataset.saveIdx, 10)];
     if (!it) return;
     const cur = getSaved();
-    cur.push({ id: String(Date.now()) + Math.random().toString(36).slice(2,6), market: it.market, title: it.title, price: it.price, url: it.url });
+    cur.push({
+      id: String(Date.now()) + Math.random().toString(36).slice(2,6),
+      market: it.market, title: it.title, price: it.price, url: it.url,
+      thumb: it.thumb || '', region: it.region || '', time: it.time || '',
+    });
     setSaved(cur);
     toast('비교함에 담았어요!');
   });
 
   document.getElementById('saved-list').addEventListener('click', e => {
+    const link = e.target.closest('a.item-title[data-view-url]');
+    if (link) {
+      markViewed(link.dataset.viewUrl);
+      applyViewedDom();
+      return;
+    }
     const btn = e.target.closest('[data-del-id]');
     if (!btn) return;
     setSaved(getSaved().filter(x => x.id !== btn.dataset.delId));
   });
+
+  // 외부 탭/앱에서 돌아왔을 때도 열람함 표시를 바로 맞춘다.
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) syncViewedFromStorage(); });
+  window.addEventListener('focus', syncViewedFromStorage);
+  window.addEventListener('storage', e => { if (e.key === VIEWED_KEY) syncViewedFromStorage(); });
   document.getElementById('btn-clear-saved').addEventListener('click', () => {
     setSaved([]); toast('비교함을 비웠어요');
   });
@@ -726,9 +930,9 @@ body { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
     if (lr) document.getElementById('region-input').value = lr;
     const lp = localStorage.getItem('used_last_platform');
     if (lp) document.getElementById('platform-sel').value = lp;
+    if (getGeo()) document.getElementById('btn-geo').classList.add('active');
   } catch (e) {}
   renderPlatformOpen('all');
-  loadLeoResults();
 
   // PWA: service worker registration + immediate update on page open
   if ('serviceWorker' in navigator) {

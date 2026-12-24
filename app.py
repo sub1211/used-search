@@ -16,6 +16,49 @@ HEADERS = {
 }
 
 
+TIME_MULT = {
+    "초": 1,
+    "분": 60,
+    "시간": 3600,
+    "일": 86400,
+    "주": 604800,
+    "개월": 2592000,
+    "달": 2592000,
+    "년": 31536000,
+}
+
+REVERSE_CACHE = {}
+REVERSE_HEADERS = {"User-Agent": "used-search-pwa", "Accept-Language": "ko"}
+
+
+def time_to_seconds(t: str) -> int:
+    """'12초 전' < '3분 전' < '2시간 전' < '1일 전' 비교용 초 단위 값."""
+    if not t:
+        return 10**12
+    if "방금" in t:
+        return 0
+    m = re.search(r"(\d+)\s*(초|분|시간|일|주|개월|달|년)", t)
+    if not m:
+        return 10**12
+    return int(m.group(1)) * TIME_MULT.get(m.group(2), 1)
+
+
+def extract_thumb(inner: str) -> str:
+    """상품 카드 HTML에서 대표 이미지 URL 추출. http→https, data:/placeholder는 빈 값."""
+    m = re.search(r'<img[^>]+src="([^"]+)"', inner)
+    if not m:
+        return ""
+    src = html.unescape(m.group(1)).strip()
+    if src.startswith("//"):
+        src = "https:" + src
+    elif src.startswith("http://"):
+        src = "https://" + src[len("http://"):]
+    low = src.lower()
+    if not src.startswith("https://") or "placeholder" in low or "noimage" in low:
+        return ""
+    return src
+
+
 def fetch_joongna(keyword: str, sort: str = "recent", min_price: int = 0, max_price: int = 0, hide_bait: bool = True):
     q = keyword.strip()
     if not q:
@@ -25,6 +68,8 @@ def fetch_joongna(keyword: str, sort: str = "recent", min_price: int = 0, max_pr
         url += "?sort=PRICE_ASC"
     elif sort == "high":
         url += "?sort=PRICE_DESC"
+    elif sort == "recent":
+        url += "?sort=NEWEST"
     try:
         r = requests.get(url, headers=HEADERS, timeout=7)
         if r.status_code != 200:
@@ -82,12 +127,16 @@ def fetch_joongna(keyword: str, sort: str = "recent", min_price: int = 0, max_pr
             "price": price_val,
             "time": time_txt,
             "url": "https://web.joongna.com" + href,
+            "thumb": extract_thumb(inner),
         })
 
     if sort == "low":
         items.sort(key=lambda x: (x["price"] is None, x["price"] or 10**12))
     elif sort == "high":
         items.sort(key=lambda x: (x["price"] is None, -(x["price"] or 0)))
+    else:
+        # recent / distance: 최신순 (초 < 분 < 시간 < 일)
+        items.sort(key=lambda x: time_to_seconds(x.get("time")))
 
     return items[:40], None
 
@@ -150,6 +199,76 @@ def load():
             {"id": "naver", "name": "네이버 중고카페", "live": False, "note": "1탭 통합 검색"},
         ],
     )
+
+
+@app.get("/api/reverse")
+def reverse_geo():
+    try:
+        lat = float(request.args.get("lat"))
+        lon = float(request.args.get("lon"))
+    except (TypeError, ValueError):
+        return jsonify(ok=False, error="lat, lon 값이 필요해요.", region=""), 400
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        return jsonify(ok=False, error="좌표 범위가 올바르지 않아요.", region=""), 400
+
+    fallback = f"{lat:.4f},{lon:.4f}"
+    key = (round(lat, 3), round(lon, 3))
+    cached = REVERSE_CACHE.get(key)
+    if cached:
+        return jsonify(**cached)
+
+    result = None
+    try:
+        r = requests.get(
+            "https://nominatim.openstreetmap.org/reverse",
+            params={"format": "jsonv2", "lat": lat, "lon": lon, "zoom": 16, "accept-language": "ko"},
+            headers=REVERSE_HEADERS,
+            timeout=4,
+        )
+        if r.status_code == 200:
+            data = r.json() or {}
+            addr = data.get("address") or {}
+            city = addr.get("city") or addr.get("province") or addr.get("state") or ""
+            district = (
+                addr.get("city_district") or addr.get("borough") or addr.get("county") or addr.get("district") or ""
+            )
+            dong = (
+                addr.get("suburb") or addr.get("quarter") or addr.get("neighbourhood")
+                or addr.get("village") or addr.get("town") or addr.get("hamlet") or ""
+            )
+            region = " ".join(p for p in (district, dong) if p) or city or (data.get("display_name") or "").split(",")[0].strip()
+            if region:
+                result = {
+                    "ok": True,
+                    "region": region,
+                    "district": district,
+                    "dong": dong,
+                    "city": city,
+                    "display": data.get("display_name") or "",
+                    "lat": lat,
+                    "lon": lon,
+                }
+    except Exception:
+        result = None
+
+    if result is None:
+        fallback_result = {
+            "ok": False,
+            "region": fallback,
+            "district": "",
+            "dong": "",
+            "city": "",
+            "display": "",
+            "lat": lat,
+            "lon": lon,
+            "error": "역지오코딩 실패",
+        }
+        return jsonify(**fallback_result)
+
+    if len(REVERSE_CACHE) > 300:
+        REVERSE_CACHE.clear()
+    REVERSE_CACHE[key] = result
+    return jsonify(**result)
 
 
 @app.get("/api/search")
