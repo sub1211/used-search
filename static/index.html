@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0">
   <meta name="theme-color" content="#0b0f17">
   <meta name="color-scheme" content="dark">
+  <meta name="referrer" content="no-referrer">
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" type="image/png" href="/icon-192.png">
   <link rel="apple-touch-icon" href="/icon-192.png">
@@ -246,7 +247,7 @@
     </div>
     <div class="m-body">
       <div class="m-player">
-        <video id="player" controls playsinline webkit-playsinline preload="metadata"></video>
+        <video id="player" controls playsinline webkit-playsinline preload="metadata" referrerpolicy="no-referrer"></video>
         <div class="m-msg" id="playerMsg" hidden>영상을 재생할 수 없어요</div>
       </div>
     </div>
@@ -486,7 +487,9 @@
         v.defaultMuted = true;
         v.playsInline = true;
         v.preload = 'metadata';
+        v.referrerPolicy = 'no-referrer';
         v.setAttribute('muted', '');
+        v.setAttribute('referrerpolicy', 'no-referrer');
         v.setAttribute('playsinline', '');
         v.setAttribute('aria-hidden', 'true');
         v.tabIndex = -1;
