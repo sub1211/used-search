@@ -1,966 +1,854 @@
 <!DOCTYPE html>
-<html lang="ko" data-wide>
+<html lang="ko">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>중고 통합검색</title>
-<meta name="theme-color" content="#FF6F0F">
-<link rel="manifest" href="/manifest.json">
-<link rel="icon" type="image/svg+xml" href="/icon.svg">
-<link rel="apple-touch-icon" href="/icon-192.png">
-<style>
-/*
-  Design: Clean Korean secondhand marketplace finder (house-look lean).
-  Neutral crisp light/dark friendly canvas, orange Daangn + red Bunjang + emerald Joongna badges.
-  High contrast >=4.5:1, >=44px tap targets, safe-area padding.
-*/
-:root {
-  --bg: #F4F6F9;
-  --card: #FFFFFF;
-  --border: #E2E7EE;
-  --text: #14181F;
-  --muted: #647082;
-  --accent: #FF6F0F;
-  --joongna: #03C75A;
-  --bunjang: #E53935;
-  --daangn: #FF6F0F;
-  --naver: #19B562;
-  --pill-bg: #EEF1F6;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0F1217;
-    --card: #181D25;
-    --border: #2A323F;
-    --text: #F1F5F9;
-    --muted: #98A4B5;
-    --pill-bg: #232A36;
-  }
-}
-* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body {
-  margin: 0; padding: 0;
-  background: var(--bg); color: var(--text);
-  font-family: Pretendard, -apple-system, BlinkMacSystemFont, sans-serif;
-  line-height: 1.45;
-  overflow-x: hidden;
-}
-body { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
-.mono { font-variant-numeric: tabular-nums; }
-.wrap { max-width: 820px; margin: 0 auto; padding: 14px 14px 18px; }
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0">
+  <meta name="theme-color" content="#0b0f17">
+  <meta name="color-scheme" content="dark">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" type="image/png" href="/icon-192.png">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  <title>실시간 영상 목록</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    [hidden] { display: none !important; }
+    html, body { margin: 0; padding: 0; background: #0b0f17; color: #eef2f7; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+      min-height: 100vh;
+      min-height: 100dvh;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+    body.modal-open { overflow: hidden; }
+    button { font-family: inherit; }
+    a { color: inherit; }
 
-.top-head {
-  display: flex; align-items: flex-end; justify-content: space-between; gap: 10px;
-  margin-bottom: 12px;
-}
-.top-head h1 { margin: 0; font-size: 23px; font-weight: 800; letter-spacing: -.02em; }
-.top-head p { margin: 3px 0 0; font-size: 13px; color: var(--muted); }
+    .top {
+      position: sticky; top: 0; z-index: 30;
+      padding: calc(env(safe-area-inset-top, 0px) + 10px) 12px 8px;
+      background: rgba(11, 15, 23, 0.9);
+      -webkit-backdrop-filter: blur(16px);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .head-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; max-width: 1040px; margin: 0 auto; }
+    h1 {
+      margin: 0; font-size: 19px; font-weight: 800; letter-spacing: -0.3px;
+      display: flex; align-items: center; line-height: 1.2;
+    }
+    .logo-dot {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 23px; height: 23px; margin-right: 8px; border-radius: 7px;
+      background: linear-gradient(135deg, #3ea6ff, #1f6fe0);
+      color: #fff; font-size: 10px; box-shadow: 0 2px 10px rgba(62, 166, 255, 0.35);
+    }
+    .sub { margin-top: 4px; font-size: 11.5px; color: #7f8a9c; letter-spacing: -0.1px; }
+    .refresh {
+      flex: none; width: 40px; height: 40px; border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.09); background: #171e2b;
+      color: #dbe4f0; font-size: 19px; line-height: 1; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+      transition: background 0.15s, transform 0.1s;
+    }
+    .refresh:active { transform: scale(0.94); background: #202a3b; }
+    .refresh:disabled { opacity: 0.7; }
+    .refresh .ico { display: inline-block; line-height: 1; }
+    .refresh.spinning .ico { animation: spin 0.7s linear infinite; }
 
-.card {
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  padding: 13px;
-  margin-bottom: 11px;
-}
-.search-row { display: flex; gap: 7px; }
-.search-row input {
-  flex: 1; min-width: 0; min-height: 46px;
-  background: var(--bg); color: var(--text);
-  border: 1.5px solid var(--border); border-radius: 12px;
-  padding: 10px 13px; font-size: 15px; font-family: inherit; outline: none;
-}
-.search-row input:focus { border-color: var(--accent); }
-.btn {
-  min-height: 46px; border-radius: 12px; border: 1px solid var(--border);
-  background: var(--pill-bg); color: var(--text);
-  font-size: 14px; font-weight: 700; font-family: inherit;
-  padding: 8px 14px; cursor: pointer;
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  text-decoration: none;
-}
-.btn:active { transform: scale(.97); }
-.btn-go { background: var(--accent); border-color: var(--accent); color: #fff; min-width: 72px; }
-.btn-sm { min-height: 36px; padding: 5px 10px; font-size: 12px; border-radius: 9px; }
+    .tabs { display: flex; gap: 6px; max-width: 1040px; margin: 10px auto 0; }
+    .tab {
+      flex: 1; height: 36px; border: none; border-radius: 10px;
+      background: transparent; color: #8b95a7; font-size: 13.5px; font-weight: 700;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      transition: background 0.15s, color 0.15s;
+    }
+    .tab .cnt { font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); color: #a8b3c4; }
+    .tab.active { background: #1b2433; color: #ffffff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06); }
+    .tab.active .cnt { background: rgba(62, 166, 255, 0.22); color: #8fc9ff; }
 
-.opts {
-  display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 9px;
-}
-.opts input, .opts select {
-  width: 100%; min-height: 40px;
-  background: var(--bg); color: var(--text);
-  border: 1px solid var(--border); border-radius: 10px;
-  padding: 6px 9px; font-size: 13px; font-family: inherit;
-}
-.opt-line {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  margin-top: 8px; font-size: 12px; color: var(--muted);
-}
-.chk-label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; min-height: 32px; }
+    main { max-width: 1040px; margin: 0 auto; }
+    #grid {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
+      align-items: start;
+      padding: 10px 8px calc(28px + env(safe-area-inset-bottom, 0px));
+    }
+    @media (min-width: 600px) {
+      #grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 12px 12px 32px; }
+    }
+    @media (min-width: 900px) {
+      #grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
 
-/* Location row (region input + 내 위치 button) */
-.loc-row { display: flex; gap: 6px; margin-top: 6px; }
-.loc-row input {
-  flex: 1; min-width: 0; min-height: 40px;
-  background: var(--bg); color: var(--text);
-  border: 1px solid var(--border); border-radius: 10px;
-  padding: 6px 10px; font-size: 13px; font-family: inherit;
-}
-.loc-row input:focus { border-color: var(--accent); outline: none; }
-.btn-loc {
-  flex: 0 0 auto; min-height: 40px; padding: 6px 12px;
-  font-size: 12.5px; border-radius: 10px; white-space: nowrap;
-}
-.btn-loc .glyph { width: 15px; height: 15px; }
-.btn-loc.busy { opacity: .6; pointer-events: none; }
-.btn-loc.active { border-color: var(--accent); color: var(--accent); }
+    .card {
+      position: relative; border-radius: 14px; overflow: hidden;
+      background: #151b27; cursor: pointer;
+      box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04), 0 6px 16px rgba(0, 0, 0, 0.35);
+      transition: transform 0.12s ease, opacity 0.2s ease;
+      outline: none;
+    }
+    .card:active { transform: scale(0.98); }
+    .card:focus-visible { box-shadow: 0 0 0 2px #3ea6ff; }
+    .card.watched { opacity: 0.52; }
+    .card.watched .play-hint { display: none; }
 
-/* Quick chips */
-.chips { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 4px; margin-top: 8px; }
-.chip {
-  flex: 0 0 auto; min-height: 34px; padding: 6px 11px;
-  background: var(--pill-bg); border: 1px solid var(--border); border-radius: 999px;
-  font-size: 12px; font-weight: 600; color: var(--text); cursor: pointer;
-}
-.recent-head {
-  display: flex; align-items: center; justify-content: space-between;
-  margin-top: 10px;
-}
-.recent-label { font-size: 12px; font-weight: 700; color: var(--muted); }
-.recent-clear {
-  min-height: 30px; padding: 3px 9px; border-radius: 8px;
-  border: 1px solid var(--border); background: transparent; color: var(--muted);
-  font-size: 11px; font-weight: 600; font-family: inherit; cursor: pointer;
-}
-.recent-clear:active { transform: scale(.97); }
-.recent-empty { flex: 0 0 auto; font-size: 12px; color: var(--muted); padding: 6px 2px; }
+    .thumb-wrap { position: relative; width: 100%; background: #0d121b; overflow: hidden; }
+    .thumb-wrap.r-h { aspect-ratio: 16 / 9; }
+    .thumb-wrap.r-v { aspect-ratio: 9 / 16; }
+    .thumb-wrap.r-43 { aspect-ratio: 4 / 3; }
+    .thumb-wrap.r-s { aspect-ratio: 1 / 1; }
+    .thumb-wrap img, .thumb-wrap video.thumb-video {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      object-fit: cover; display: block; border: 0; background: #0d121b;
+    }
+    .placeholder {
+      position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+      background: radial-gradient(circle at 30% 20%, #1c2636, #10151f 70%);
+      color: rgba(255, 255, 255, 0.55); font-size: 26px;
+    }
 
-/* Market quick links */
-.m-link {
-  display: flex; flex-direction: column; justify-content: space-between;
-  min-height: 58px; padding: 11px 14px;
-  border-radius: 12px; border: 1px solid var(--border);
-  background: var(--bg); text-decoration: none; color: var(--text);
-  font-weight: 700; font-size: 14px;
-  transition: background .15s, border-color .15s;
-}
-.m-link:active { transform: scale(.98); }
-.m-link small { font-size: 11.5px; font-weight: 500; color: var(--muted); margin-top: 2px; }
-.m-daangn { border-left: 5px solid var(--daangn); }
-.m-bunjang { border-left: 5px solid var(--bunjang); }
-.m-joongna { border-left: 5px solid var(--joongna); }
-.m-naver { border-left: 5px solid var(--naver); }
+    .play-hint {
+      position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+      width: 34px; height: 34px; border-radius: 50%;
+      background: rgba(5, 8, 14, 0.45); border: 1px solid rgba(255, 255, 255, 0.3);
+      display: flex; align-items: center; justify-content: center;
+      color: #fff; font-size: 12px; pointer-events: none;
+      -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
+    }
+    .badges-tl { position: absolute; top: 6px; left: 6px; display: flex; gap: 4px; pointer-events: none; }
+    .badges-tr { position: absolute; top: 6px; right: 6px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; pointer-events: none; }
+    .badge {
+      display: inline-flex; align-items: center; height: 20px; padding: 0 6px;
+      border-radius: 6px; font-size: 10.5px; font-weight: 800; line-height: 1; letter-spacing: 0.1px;
+      background: rgba(5, 8, 14, 0.72); color: #ffffff;
+      -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+    }
+    .badge.res { color: #9fd4ff; }
+    .badge.watched-badge { display: none; background: rgba(62, 166, 255, 0.92); color: #04101d; }
+    .card.watched .badge.watched-badge { display: inline-flex; }
 
-/* Stats */
-.stats {
-  display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px;
-}
-.stat {
-  background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
-  padding: 8px 5px; text-align: center;
-}
-.stat strong { display: block; font-size: 14px; font-weight: 800; }
-.stat span { font-size: 11px; color: var(--muted); }
+    .star {
+      position: absolute; right: 6px; bottom: 6px; width: 34px; height: 34px;
+      border-radius: 50%; border: none; cursor: pointer;
+      background: rgba(5, 8, 14, 0.65); color: #ffffff; font-size: 18px; line-height: 1;
+      display: flex; align-items: center; justify-content: center;
+      -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+      box-shadow: 0 1px 5px rgba(0, 0, 0, 0.3);
+      transition: transform 0.1s ease, color 0.15s ease;
+    }
+    .star:active { transform: scale(0.9); }
+    .star.on { color: #ffd54a; }
 
-/* Item cards */
-.item {
-  display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
-  padding: 11px 0; border-bottom: 1px solid var(--border);
-}
-.item:last-child { border-bottom: 0; padding-bottom: 2px; }
-.thumb {
-  flex: 0 0 72px; width: 72px; height: 72px; border-radius: 12px;
-  overflow: hidden; background: var(--pill-bg); border: 1px solid var(--border);
-  display: flex; align-items: center; justify-content: center;
-}
-.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.thumb svg { width: 30px; height: 30px; color: var(--muted); opacity: .55; }
-.item-main { flex: 1; min-width: 0; }
-.item-title {
-  display: block; font-size: 14px; font-weight: 700; color: var(--text);
-  text-decoration: none; margin-bottom: 4px;
-  word-break: break-word;
-}
-.item.viewed .item-title { color: var(--muted); }
-.item.viewed .thumb { opacity: .68; }
-.item-meta { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
-.badge {
-  font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 5px; color: #fff;
-}
-.b-viewed { background: var(--pill-bg); color: var(--muted); border: 1px solid var(--border); font-weight: 700; }
-.b-joongna { background: var(--joongna); }
-.b-daangn { background: var(--daangn); }
-.b-bunjang { background: var(--bunjang); }
-.b-etc { background: #64748B; }
-.item-price { font-size: 15px; font-weight: 800; color: var(--text); white-space: nowrap; }
-.item-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+    #state {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 10px; padding: 64px 24px; color: #8b95a7; text-align: center;
+      font-size: 14px; line-height: 1.6; min-height: 46vh;
+    }
+    #state p { margin: 0; }
+    .state-icon { font-size: 30px; opacity: 0.85; }
+    .spinner {
+      width: 28px; height: 28px; border-radius: 50%;
+      border: 3px solid rgba(255, 255, 255, 0.14); border-top-color: #3ea6ff;
+      animation: spin 0.8s linear infinite;
+    }
+    .retry-btn {
+      margin-top: 6px; padding: 10px 20px; border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.14); background: #1a2130;
+      color: #e9eef6; font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
 
-.notice {
-  font-size: 12px; color: var(--muted); background: var(--bg);
-  border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px; margin-top: 8px;
-}
-.err { color: #DC2626; font-size: 13px; font-weight: 600; padding: 10px 0; }
-.empty { text-align: center; color: var(--muted); font-size: 13px; padding: 22px 0; }
+    /* In-app player modal */
+    #modal {
+      position: fixed; inset: 0; z-index: 1000;
+      background: #05070b;
+      display: flex; flex-direction: column;
+      padding: calc(env(safe-area-inset-top, 0px) + 8px) 12px calc(env(safe-area-inset-bottom, 0px) + 12px);
+    }
+    .m-head { display: flex; align-items: center; justify-content: space-between; min-height: 44px; gap: 8px; }
+    .m-close {
+      height: 36px; padding: 0 14px; border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.12); background: rgba(255, 255, 255, 0.08);
+      color: #f2f5fa; font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+    .m-close:active { background: rgba(255, 255, 255, 0.16); }
+    .m-title { font-size: 13.5px; font-weight: 700; color: #cfd8e6; display: flex; align-items: center; gap: 6px; }
+    .m-title .m-watched { font-size: 10.5px; font-weight: 800; padding: 2px 7px; border-radius: 999px; background: rgba(62, 166, 255, 0.2); color: #8fc9ff; }
+    .m-spacer { width: 66px; }
+    .m-body { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 8px 0; }
+    .m-player { position: relative; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
+    #player {
+      width: 100%; height: 100%; max-height: calc(100vh - 190px); max-height: calc(100dvh - 190px);
+      object-fit: contain; background: #000; border-radius: 12px; outline: none;
+    }
+    .m-msg {
+      position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+      padding: 10px 16px; border-radius: 10px; background: rgba(20, 26, 38, 0.92);
+      color: #dbe4f0; font-size: 13px; font-weight: 600; white-space: nowrap;
+    }
+    .m-actions { display: flex; gap: 8px; padding-top: 4px; }
+    .m-btn {
+      flex: 1; min-width: 0; height: 46px; border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.09); background: #171e2b;
+      color: #e9eef6; font-size: 13px; font-weight: 800; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+      text-decoration: none; white-space: nowrap; letter-spacing: -0.2px;
+      transition: background 0.15s, transform 0.1s;
+    }
+    .m-btn:active { transform: scale(0.97); background: #202a3b; }
+    .m-btn.primary { background: linear-gradient(135deg, #2f8fff, #1f6fe0); border: none; color: #fff; }
+    .m-btn.on { color: #ffd54a; border-color: rgba(255, 213, 74, 0.45); }
+    .m-btn:disabled { opacity: 0.4; cursor: default; }
 
-/* Nav */
-.nav {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
-  background: var(--card); border-top: 1px solid var(--border);
-  padding: 6px 10px calc(8px + env(safe-area-inset-bottom));
-  display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
-}
-.nav button {
-  min-height: 46px; border: 0; border-radius: 10px; background: transparent;
-  color: var(--muted); font-family: inherit; font-size: 12px; font-weight: 700;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  cursor: pointer;
-}
-.nav button.active { color: var(--accent); background: rgba(255,111,15,.11); }
-.nav .glyph { width: 19px; height: 19px; }
-
-.toast {
-  position: fixed; left: 50%; transform: translateX(-50%);
-  bottom: calc(74px + env(safe-area-inset-bottom));
-  background: #1E293B; color: #fff; padding: 8px 14px; border-radius: 999px;
-  font-size: 13px; font-weight: 600; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 80;
-}
-.toast.show { opacity: 1; }
-.hidden { display: none !important; }
-</style>
+    #toast {
+      position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+      transform: translate(-50%, 10px);
+      background: rgba(30, 38, 54, 0.96); color: #f2f5fa;
+      padding: 10px 16px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 13px; font-weight: 600; white-space: nowrap; max-width: 90vw;
+      overflow: hidden; text-overflow: ellipsis;
+      opacity: 0; pointer-events: none; z-index: 2000;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    #toast.show { opacity: 1; transform: translate(-50%, 0); }
+  </style>
 </head>
 <body>
-<svg style="display:none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
-  <symbol id="glyph-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <circle cx="11" cy="11" r="7"></circle>
-    <line x1="16.5" y1="16.5" x2="21" y2="21"></line>
-  </symbol>
-  <symbol id="glyph-tag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path>
-    <circle cx="7" cy="7" r="1.2" fill="currentColor" stroke="none"></circle>
-  </symbol>
-  <symbol id="glyph-check-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <circle cx="12" cy="12" r="10"></circle>
-    <polyline points="8 12.5 11 15.5 16 9.5"></polyline>
-  </symbol>
-  <symbol id="glyph-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"></path>
-    <circle cx="12" cy="10" r="3"></circle>
-  </symbol>
-  <symbol id="glyph-photo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-    <rect x="3" y="5" width="18" height="14" rx="2.5"></rect>
-    <circle cx="9" cy="11" r="2"></circle>
-    <path d="M21 16l-5-5-6 6"></path>
-  </symbol>
-</svg>
-<div class="wrap">
-  <div class="top-head">
-    <div>
-      <h1>중고 통합검색</h1>
-      <p>중고나라 실시간 조회 + 3사 통합 목록 비교</p>
+  <header class="top">
+    <div class="head-row">
+      <div>
+        <h1><span class="logo-dot">▶</span>실시간 영상</h1>
+        <div class="sub" id="updatedAt">불러오는 중…</div>
+      </div>
+      <button class="refresh" id="refreshBtn" type="button" aria-label="새로고침" title="새로고침"><span class="ico">↻</span></button>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="목록 구분">
+      <button class="tab active" type="button" role="tab" aria-selected="true" data-tab="live">실시간</button>
+      <button class="tab" type="button" role="tab" aria-selected="false" data-tab="fav">즐겨찾기 <span class="cnt" id="favCnt">0</span></button>
+      <button class="tab" type="button" role="tab" aria-selected="false" data-tab="watched">시청기록 <span class="cnt" id="watchCnt">0</span></button>
+    </nav>
+  </header>
+
+  <main>
+    <div id="grid" hidden></div>
+    <div id="state" aria-live="polite">
+      <div class="spinner"></div>
+      <p>영상을 불러오는 중…</p>
+    </div>
+  </main>
+
+  <div id="modal" role="dialog" aria-modal="true" aria-label="영상 플레이어" hidden>
+    <div class="m-head">
+      <button class="m-close" id="closeBtn" type="button" aria-label="닫기">✕ 닫기</button>
+      <div class="m-title" id="mTitle"></div>
+      <div class="m-spacer"></div>
+    </div>
+    <div class="m-body">
+      <div class="m-player">
+        <video id="player" controls playsinline webkit-playsinline preload="metadata"></video>
+        <div class="m-msg" id="playerMsg" hidden>영상을 재생할 수 없어요</div>
+      </div>
+    </div>
+    <div class="m-actions">
+      <button class="m-btn" id="favBtn" type="button">☆ 즐겨찾기</button>
+      <button class="m-btn primary" id="nextBtn" type="button">다음 영상 ▶</button>
+      <a class="m-btn" id="originLink" href="#" target="_blank" rel="noopener noreferrer" hidden>원본 링크 ↗</a>
     </div>
   </div>
 
-  <!-- TAB 1: SEARCH -->
-  <section id="tab-search">
-    <div class="card">
-      <div class="search-row">
-        <input id="q-input" type="text" placeholder="예: 전기히터, 아이폰 15, 카라비너" enterkeyhint="search">
-        <button class="btn btn-go" id="btn-search">검색</button>
-      </div>
-      <div class="opts">
-        <input id="min-price" type="number" inputmode="numeric" placeholder="최소 가격(원)">
-        <input id="max-price" type="number" inputmode="numeric" placeholder="최대 가격(원)">
-        <select id="sort-sel">
-          <option value="low" selected>최저가순</option>
-          <option value="recent">최신순</option>
-          <option value="distance">거리순</option>
-          <option value="high">최고가순</option>
-        </select>
-        <select id="platform-sel" aria-label="플랫폼 선택">
-          <option value="all" selected>전체 플랫폼</option>
-          <option value="joongna">중고나라</option>
-          <option value="daangn">당근</option>
-          <option value="bunjang">번개장터</option>
-          <option value="naver">네이버 중고카페</option>
-        </select>
-      </div>
-      <div class="opt-line">
-        <label class="chk-label">
-          <input type="checkbox" id="hide-bait" checked>
-          <span>3,000원 이하 미끼·업체글 숨기기</span>
-        </label>
-      </div>
-      <div class="loc-row">
-        <input id="region-input" type="text" value="" placeholder="지역(예: 대구)" aria-label="지역">
-        <button type="button" class="btn btn-loc" id="btn-geo" aria-label="현재 위치로 지역 설정">
-          <svg class="glyph" aria-hidden="true"><use href="#glyph-pin"></use></svg>
-          <span id="btn-geo-label">내 위치</span>
-        </button>
-      </div>
-      <div class="recent-head">
-        <span class="recent-label">최근 검색</span>
-        <button type="button" class="recent-clear" id="btn-clear-recents">기록 지우기</button>
-      </div>
-      <div class="chips" id="recent-chips"></div>
-    </div>
+  <div id="toast" role="status" aria-live="polite"></div>
 
-    <div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-        <strong style="font-size:14px;" id="res-heading">중고나라 실시간 매물</strong>
-        <span style="font-size:12px;color:var(--muted);" id="res-sub"></span>
-      </div>
-      <div class="stats hidden" id="stats-strip"></div>
-      <div class="notice hidden" id="geo-notice"></div>
-      <div id="results-box">
-        <div class="empty">검색어를 입력하고 <strong>검색</strong>을 누르면 매물을 불러와요.<br><span style="font-size:12px;"><strong>전체 플랫폼</strong>은 중고나라 실시간 매물을, <strong>플랫폼</strong>을 골라 검색하면 3사 통합 목록에서 해당 플랫폼 매물만 아래에 보여 줘요.</span></div>
-      </div>
-    </div>
-  </section>
+  <script>
+    (function () {
+      'use strict';
 
-  <!-- TAB 2: COMPARE / WISHLIST -->
-  <section id="tab-saved" class="hidden">
-    <div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-        <strong style="font-size:14px;">내 관심 매물 비교함 (<span id="saved-count">0</span>)</strong>
-        <button class="btn btn-sm" id="btn-clear-saved">비우기</button>
-      </div>
-      <div id="saved-list"></div>
-      <div class="empty" id="saved-empty">검색 결과에서 <strong>+ 비교</strong> 버튼을 누르면 여기에 최저가 순으로 모여요.</div>
-    </div>
-  </section>
+      var LS_FAVS = 'twi_favs_v1';
+      var LS_WATCHED = 'twi_watched_v1';
+      var LS_WATCHED_ITEMS = 'twi_watched_items_v1';
+      var WATCHED_LIMIT = 300;
 
-  <!-- TAB 3: CHECKLIST -->
-  <section id="tab-tips" class="hidden">
-    <div class="card">
-      <strong style="display:block;font-size:15px;margin-bottom:9px;">안전거래 체크리스트</strong>
-      <div id="tips-list"></div>
-    </div>
-    <div class="card">
-      <strong style="display:block;font-size:14px;margin-bottom:8px;">사기 조회 바로가기</strong>
-      <a class="m-link" href="https://thecheat.co.kr/" target="_blank" rel="noopener noreferrer" style="border-left:4px solid #2563EB;">
-        <span>더치트 사기 피해 조회</span><small>계좌·연락처 검색 ↗</small>
-      </a>
-    </div>
-  </section>
-</div>
+      function $(id) { return document.getElementById(id); }
 
-<nav class="nav">
-  <button data-tab="search" class="active">
-    <svg class="glyph" aria-hidden="true"><use href="#glyph-search"></use></svg>
-    <span>통합검색</span>
-  </button>
-  <button data-tab="saved">
-    <svg class="glyph" aria-hidden="true"><use href="#glyph-tag"></use></svg>
-    <span>비교함</span>
-  </button>
-  <button data-tab="tips">
-    <svg class="glyph" aria-hidden="true"><use href="#glyph-check-circle"></use></svg>
-    <span>거래체크</span>
-  </button>
-</nav>
-
-<div class="toast" id="toast"></div>
-
-<script>
-(() => {
-  const TIPS = [
-    { id: 't1', t: '시세보다 30% 이상 싸면 의심하기', d: '급처·이사 핑계 + 선입금 유도는 대표 사기 패턴이에요.' },
-    { id: 't2', t: '더치트·경찰청 계좌/번호 조회', d: '입금 전 판매자 연락처와 계좌번호를 반드시 확인하세요.' },
-    { id: 't3', t: '안전결제(페이) 또는 직거래 우선', d: '외부 결제 링크·카톡 초대 링크는 클릭하지 마세요.' },
-    { id: 't4', t: '택배거래 시 실물 영상·날짜 메모 요청', d: '작동 확인 영상과 오늘 날짜 종이를 함께 찍어 달라고 하세요.' },
-  ];
-
-  let lastItems = [];
-  let leoData = null;
-  let hideBaitTouched = false;
-  const PF_NAMES = { daangn: '당근', bunjang: '번개장터', joongna: '중고나라', naver: '네이버 중고카페' };
-  const VIEWED_KEY = 'used_viewed_v1';
-  const VIEWED_MAX = 200;
-  const GEO_KEY = 'used_geo_v1';
-
-  function fmt(n) {
-    if (typeof n !== 'number' || isNaN(n)) return '가격문의';
-    return n.toLocaleString('ko-KR') + '원';
-  }
-  function toast(msg) {
-    const el = document.getElementById('toast');
-    el.textContent = msg; el.classList.add('show');
-    clearTimeout(toast._t);
-    toast._t = setTimeout(() => el.classList.remove('show'), 2000);
-  }
-  function esc(s) {
-    return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  }
-  function badgeClass(m) {
-    if (m === '중고나라') return 'b-joongna';
-    if (m === '당근') return 'b-daangn';
-    if (m === '번개장터') return 'b-bunjang';
-    return 'b-etc';
-  }
-
-  // ---- 열람함 (본 매물 구분) ----
-  let viewedSet = new Set(getViewed());
-  function getViewed() {
-    try {
-      const a = JSON.parse(localStorage.getItem(VIEWED_KEY) || '[]');
-      return Array.isArray(a) ? a.filter(x => typeof x === 'string') : [];
-    } catch (e) { return []; }
-  }
-  function markViewed(url) {
-    if (!url) return;
-    try {
-      const arr = [url, ...getViewed().filter(u => u !== url)].slice(0, VIEWED_MAX);
-      localStorage.setItem(VIEWED_KEY, JSON.stringify(arr));
-      viewedSet = new Set(arr);
-    } catch (e) {}
-  }
-  function syncViewedFromStorage() {
-    viewedSet = new Set(getViewed());
-    applyViewedDom();
-  }
-  function applyViewedDom() {
-    document.querySelectorAll('.item[data-url]').forEach(el => {
-      if (!el.dataset.url || !viewedSet.has(el.dataset.url)) return;
-      el.classList.add('viewed');
-      const b = el.querySelector('.viewed-badge');
-      if (b) b.classList.remove('hidden');
-    });
-  }
-
-  // ---- 현재 위치 / 거리순 ----
-  function getGeo() {
-    try {
-      const g = JSON.parse(localStorage.getItem(GEO_KEY) || 'null');
-      if (!(g && typeof g.lat === 'number' && typeof g.lon === 'number')) return null;
-      if (g.region && isCoordText(g.region)) g.region = '';
-      return g;
-    } catch (e) { return null; }
-  }
-  function regionTokens() {
-    const raw = (document.getElementById('region-input').value || '').trim();
-    const geo = getGeo();
-    const parts = raw.split(/[\s,]+/).filter(Boolean);
-    if (geo && geo.region) {
-      geo.region.split(/[\s,]+/).filter(Boolean).forEach(p => { if (!parts.includes(p)) parts.push(p); });
-    }
-    return parts;
-  }
-  function regionRank(it) {
-    const reg = String(it.region || '').trim();
-    const toks = regionTokens();
-    if (!toks.length) return reg ? 0 : 1;
-    if (!reg) return 3;
-    for (const t of toks) { if (reg.includes(t) || t.includes(reg)) return 0; }
-    return 1;
-  }
-  function sortByDistance(arr) {
-    // 안정 정렬: 동/구 일치 → 지역만 있는 매물 → 위치 미제공
-    return arr.slice().sort((a, b) => regionRank(a) - regionRank(b));
-  }
-  function renderGeoNotice(items) {
-    const box = document.getElementById('geo-notice');
-    if (document.getElementById('sort-sel').value !== 'distance') {
-      box.classList.add('hidden');
-      box.innerHTML = '';
-      return;
-    }
-    const withRegion = items.filter(it => String(it.region || '').trim()).length;
-    const hasUserLoc = regionTokens().length > 0;
-    const hasJoongna = items.some(it => it.market === '중고나라');
-    let msg = '위치 정보가 있는 매물을 우선 정렬했어요.';
-    if (!withRegion) {
-      msg += ' 다만 이 결과에는 지역 정보가 있는 매물이 없어요.';
-      if (hasJoongna) msg += ' 중고나라 검색 결과는 대부분 전국 택배 거래라 지역 정보가 없을 수 있어요.';
-    } else {
-      if (!hasUserLoc) msg += ' 지역이나 <strong>내 위치</strong>를 설정하면 동/구가 일치하는 매물이 먼저 와요.';
-      if (hasJoongna) msg += ' 중고나라 매물은 대부분 전국 택배 거래라 지역 정보가 없어 뒤에 배치돼요.';
-    }
-    box.classList.remove('hidden');
-    box.innerHTML = `<strong>거리순</strong> · ${msg}`;
-  }
-
-  function thumbHtml(it) {
-    const t = String((it && it.thumb) || '').trim();
-    if (/^https:\/\//i.test(t)) {
-      return `<div class="thumb"><img src="${esc(t)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="window.__thumbFail(this)"></div>`;
-    }
-    return '<div class="thumb"><svg aria-hidden="true"><use href="#glyph-photo"></use></svg></div>';
-  }
-
-  function itemCard(it, idx, mode) {
-    const url = it.url || '';
-    const viewed = !!url && viewedSet.has(url);
-    const title = url
-      ? `<a class="item-title" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="눌러서 매물/앱 열기" data-view-url="${esc(url)}">${esc(it.title)}</a>`
-      : `<div class="item-title">${esc(it.title)}</div>`;
-    const meta = [
-      `<span class="badge ${badgeClass(it.market)}">${esc(it.market)}</span>`,
-      `<span class="badge b-viewed viewed-badge${viewed ? '' : ' hidden'}">열람함</span>`,
-      (mode === 'saved' && idx === 0 && it.price) ? '<span style="color:#059669;font-weight:800;">최저가</span>' : '',
-      it.region ? `<span>${esc(it.region)}</span>` : '',
-      it.time ? `<span class="mono">${esc(it.time)}</span>` : '',
-    ].join('');
-    const action = mode === 'saved'
-      ? `<button class="btn btn-sm" data-del-id="${esc(it.id)}">삭제</button>`
-      : `<button class="btn btn-sm" data-save-idx="${idx}">+ 비교</button>`;
-    return `
-      <div class="item${viewed ? ' viewed' : ''}" data-url="${esc(url)}">
-        ${thumbHtml(it)}
-        <div class="item-main">
-          ${title}
-          <div class="item-meta">${meta}</div>
-        </div>
-        <div class="item-actions">
-          <span class="item-price mono">${fmt(it.price)}</span>
-          ${action}
-        </div>
-      </div>`;
-  }
-
-  function getSaved() {
-    try { return JSON.parse(localStorage.getItem('used_saved_v1') || '[]'); } catch (e) { return []; }
-  }
-  function setSaved(arr) {
-    try { localStorage.setItem('used_saved_v1', JSON.stringify(arr)); } catch (e) {}
-    renderSaved();
-  }
-  function getRecents() {
-    try {
-      const raw = localStorage.getItem('used_recent_v1');
-      if (raw !== null) {
-        const a = JSON.parse(raw);
-        return Array.isArray(a) ? a : [];
-      }
-    } catch (e) {}
-    return [];
-  }
-  function pushRecent(q) {
-    const arr = [q, ...getRecents().filter(x => x !== q)].slice(0, 8);
-    try { localStorage.setItem('used_recent_v1', JSON.stringify(arr)); } catch (e) {}
-    try { localStorage.setItem('used_last_query', q); } catch (e) {}
-    renderChips();
-  }
-
-  function renderChips() {
-    const box = document.getElementById('recent-chips');
-    const list = getRecents();
-    if (!list.length) {
-      box.innerHTML = '<span class="recent-empty">최근 검색 기록이 없어요. 검색하면 여기에 쌓여요.</span>';
-      return;
-    }
-    box.innerHTML = list.map(c => `<button class="chip" data-chip="${esc(c)}">${esc(c)}</button>`).join('');
-  }
-
-  function getPlatform() {
-    return document.getElementById('platform-sel').value || 'all';
-  }
-
-  function buildPlatformLink(pf) {
-    const q = (document.getElementById('q-input').value || '').trim();
-    const region = (document.getElementById('region-input').value || '').trim();
-    const sort = document.getElementById('sort-sel').value;
-    const eq = encodeURIComponent(q || '전기히터');
-    const eqReg = encodeURIComponent((region ? region + ' ' : '') + (q || '전기히터'));
-    const bSort = sort === 'low' ? 'price_asc' : (sort === 'high' ? 'price_desc' : 'date');
-    if (pf === 'daangn') return { cls: 'm-daangn', url: `https://www.daangn.com/kr/buy-sell/?search=${eq}&only_on_sale=true` };
-    if (pf === 'bunjang') return { cls: 'm-bunjang', url: `https://m.bunjang.co.kr/search/products?q=${eq}&order=${bSort}` };
-    if (pf === 'naver') return { cls: 'm-naver', url: `https://search.naver.com/search.naver?where=article&query=${eqReg}+site%3Acafe.naver.com%2Fjoonggonara` };
-    return null;
-  }
-
-  // 플랫폼별 통합 목록에 없는 새 키워드: 자동 이동 없이 아래 목록 영역에 안내와 작은 수동 링크만 둔다.
-  function platformSearchBlock(pf) {
-    const link = (pf === 'daangn' || pf === 'bunjang' || pf === 'naver') ? buildPlatformLink(pf) : null;
-    const nm = PF_NAMES[pf] || pf;
-    return `
-      <div class="notice">
-        당근/번개장터는 서버 봇 차단으로 새 키워드 자동 수집이 제한돼요.<br>
-        <strong>레오에게 이 키워드 요청</strong>하시면 3사 목록을 바로 이 앱에 올려 드릴게요.
-      </div>
-      ${link && link.url ? `<div style="padding:8px 0 2px;">
-        <a class="btn btn-sm" href="${esc(link.url)}" target="_blank" rel="noopener noreferrer">${esc(nm)}에서 직접 검색 ↗</a>
-      </div>` : ''}
-    `;
-  }
-
-  function timeToSeconds(t) {
-    if (!t) return 1e12;
-    if (String(t).indexOf('방금') >= 0) return 0;
-    const m = String(t).match(/(\d+)\s*(초|분|시간|일|주|개월|달|년)/);
-    if (!m) return 1e12;
-    const mult = { '초': 1, '분': 60, '시간': 3600, '일': 86400, '주': 604800, '개월': 2592000, '달': 2592000, '년': 31536000 }[m[2]] || 1;
-    return parseInt(m[1], 10) * mult;
-  }
-
-  function isLeoContext() {
-    if (!leoData) return false;
-    const q = (document.getElementById('q-input').value || '').trim();
-    return q !== '' && q === leoData.query;
-  }
-
-  function getLeoFiltered() {
-    if (!leoData) return [];
-    const pf = getPlatform();
-    const sort = document.getElementById('sort-sel').value;
-    const hideBait = document.getElementById('hide-bait').checked;
-    const minP = parseInt(document.getElementById('min-price').value, 10) || 0;
-    const maxP = parseInt(document.getElementById('max-price').value, 10) || 0;
-    let arr = (leoData.items || []).slice();
-    if (pf !== 'all') {
-      const nm = PF_NAMES[pf] || pf;
-      arr = arr.filter(it => it.market === nm);
-    }
-    if (hideBait) arr = arr.filter(it => !(typeof it.price === 'number' && it.price <= 3000));
-    if (minP > 0) arr = arr.filter(it => typeof it.price === 'number' && it.price >= minP);
-    if (maxP > 0) arr = arr.filter(it => typeof it.price === 'number' && it.price <= maxP);
-    if (sort === 'high') arr.sort((a, b) => (b.price == null ? -1 : b.price) - (a.price == null ? -1 : a.price));
-    else if (sort === 'recent') arr.sort((a, b) => timeToSeconds(a.time) - timeToSeconds(b.time) || (a.price == null ? 1e12 : a.price) - (b.price == null ? 1e12 : b.price));
-    else if (sort === 'distance') arr = sortByDistance(arr);
-    else arr.sort((a, b) => (a.price == null ? 1e12 : a.price) - (b.price == null ? 1e12 : b.price));
-    return arr;
-  }
-
-  function renderLeoResults() {
-    if (!leoData) return;
-    const pf = getPlatform();
-    const items = getLeoFiltered();
-    lastItems = items;
-    const total = (leoData.items || []).length;
-    document.getElementById('res-heading').textContent = pf === 'all'
-      ? `3사 통합 · "${leoData.query}"`
-      : `${PF_NAMES[pf] || pf} · "${leoData.query}"`;
-    const subParts = [items.length === total ? `${items.length}건` : `${items.length}건 / 전체 ${total}건`];
-    if (leoData.updatedAt) subParts.push(`${leoData.updatedAt} 기준`);
-    document.getElementById('res-sub').textContent = subParts.join(' · ');
-    document.getElementById('stats-strip').classList.add('hidden');
-    renderGeoNotice(items);
-    const box = document.getElementById('results-box');
-    if (!items.length) {
-      if (pf !== 'all' && pf !== 'joongna') {
-        const link = buildPlatformLink(pf);
-        const nm = PF_NAMES[pf] || pf;
-        box.innerHTML = `
-          <div class="notice">통합 목록에 <strong>${esc(nm)}</strong> 매물은 아직 없어요.<br>레오에게 이 키워드 요청하시면 찾아서 이 앱에 올려 드릴게요.</div>
-          ${link && link.url ? `<div style="padding:8px 0 2px;">
-            <a class="btn btn-sm" href="${esc(link.url)}" target="_blank" rel="noopener noreferrer">${esc(nm)}에서 직접 검색 ↗</a>
-          </div>` : ''}
-        `;
-        return;
-      }
-      box.innerHTML = '<div class="empty">조건에 맞는 매물이 없어요. 필터나 가격 범위를 조정해 보세요.</div>';
-      return;
-    }
-    box.innerHTML = items.map((it, idx) => itemCard(it, idx, 'result')).join('');
-  }
-
-  async function ensureLeoFor(q) {
-    // 초기 화면에는 불러오지 않고, 사용자가 검색할 때만 통합 목록을 확인한다.
-    if (leoData) return leoData.query === q;
-    try {
-      const res = await fetch('/api/leo-results', { cache: 'no-store' });
-      if (!res.ok) return false;
-      const data = await res.json();
-      if (!data || !Array.isArray(data.items) || !data.items.length) return false;
-      leoData = data;
-      return data.query === q;
-    } catch (e) { return false; }
-  }
-
-  async function doSearch() {
-    const q = (document.getElementById('q-input').value || '').trim();
-    if (!q) { toast('검색어를 입력해 주세요'); return; }
-    pushRecent(q);
-    if (await ensureLeoFor(q)) {
-      if (!hideBaitTouched) document.getElementById('hide-bait').checked = false;
-      renderLeoResults();
-      return;
-    }
-    if (!hideBaitTouched) document.getElementById('hide-bait').checked = true;
-    const pf = getPlatform();
-    try { localStorage.setItem('used_last_region', document.getElementById('region-input').value.trim()); } catch (e) {}
-    try { localStorage.setItem('used_last_max', document.getElementById('max-price').value.trim()); } catch (e) {}
-    try { localStorage.setItem('used_last_platform', pf); } catch (e) {}
-
-    if (pf !== 'all' && pf !== 'joongna') {
-      const nm = PF_NAMES[pf] || pf;
-      document.getElementById('res-heading').textContent = `${nm} "${q}"`;
-      document.getElementById('res-sub').textContent = '통합 목록에 없는 키워드';
-      document.getElementById('stats-strip').classList.add('hidden');
-      document.getElementById('geo-notice').classList.add('hidden');
-      lastItems = [];
-      document.getElementById('results-box').innerHTML = platformSearchBlock(pf);
-      return;
-    }
-
-    const sort = document.getElementById('sort-sel').value;
-    const minP = document.getElementById('min-price').value.trim();
-    const maxP = document.getElementById('max-price').value.trim();
-    const hideBait = document.getElementById('hide-bait').checked ? '1' : '0';
-
-    document.getElementById('res-heading').textContent = `중고나라 "${q}" 조회 중…`;
-    document.getElementById('res-sub').textContent = '';
-    document.getElementById('results-box').innerHTML = '<div class="empty">실시간 매물을 불러오고 있어요…</div>';
-    document.getElementById('stats-strip').classList.add('hidden');
-
-    const params = new URLSearchParams({ q, sort, hide_bait: hideBait });
-    if (minP) params.set('min', minP);
-    if (maxP) params.set('max', maxP);
-
-    try {
-      const res = await fetch('api/search?' + params.toString());
-      const data = await res.json();
-      if (!data.ok && data.error) {
-        document.getElementById('res-heading').textContent = '조회 오류';
-        document.getElementById('results-box').innerHTML = `<div class="err">${esc(data.error)}</div>`;
-        return;
-      }
-      lastItems = data.items || [];
-      if (sort === 'distance') lastItems = sortByDistance(lastItems);
-      document.getElementById('res-heading').textContent = `중고나라 "${q}"`;
-      document.getElementById('res-sub').textContent = `${lastItems.length}건`;
-
-      if (data.stats) {
-        const st = document.getElementById('stats-strip');
-        st.classList.remove('hidden');
-        st.innerHTML = `
-          <div class="stat"><strong class="mono">${data.stats.count}건</strong><span>검색됨</span></div>
-          <div class="stat"><strong class="mono">${Math.round(data.stats.min/10000*10)/10}만</strong><span>최저가</span></div>
-          <div class="stat"><strong class="mono">${Math.round(data.stats.median/10000*10)/10}만</strong><span>중앙값</span></div>
-          <div class="stat"><strong class="mono">${Math.round(data.stats.avg/10000*10)/10}만</strong><span>평균가</span></div>
-        `;
+      function loadJSON(key, fallback) {
+        try {
+          var raw = localStorage.getItem(key);
+          if (!raw) return fallback;
+          var val = JSON.parse(raw);
+          if (val === null || typeof val === 'undefined') return fallback;
+          return val;
+        } catch (e) {
+          return fallback;
+        }
       }
 
-      renderGeoNotice(lastItems);
-      if (!lastItems.length) {
-        document.getElementById('results-box').innerHTML = '<div class="empty">조건에 맞는 매물이 없어요. 가격 범위를 넓히거나 미끼글 숨기기를 꺼 보세요.</div>';
-        return;
+      function saveJSON(key, val) {
+        try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
       }
-      document.getElementById('results-box').innerHTML = lastItems.map((it, idx) => itemCard(it, idx, 'result')).join('');
-    } catch (e) {
-      document.getElementById('res-heading').textContent = '연결 실패';
-      document.getElementById('results-box').innerHTML = '<div class="err">네트워크가 잠시 불안정해요. 다시 검색해 주세요.</div>';
-    }
-  }
 
-  function renderSaved() {
-    const arr = getSaved().sort((a, b) => (a.price || 10**12) - (b.price || 10**12));
-    document.getElementById('saved-count').textContent = arr.length;
-    const empty = document.getElementById('saved-empty');
-    const box = document.getElementById('saved-list');
-    if (!arr.length) { box.innerHTML = ''; empty.classList.remove('hidden'); return; }
-    empty.classList.add('hidden');
-    box.innerHTML = arr.map((it, idx) => itemCard(it, idx, 'saved')).join('');
-  }
-
-  function renderTips() {
-    document.getElementById('tips-list').innerHTML = TIPS.map(t => `
-      <div style="padding:9px 0;border-bottom:1px solid var(--border);">
-        <strong style="display:block;font-size:14px;">${t.t}</strong>
-        <span style="font-size:12px;color:var(--muted);">${t.d}</span>
-      </div>
-    `).join('');
-  }
-
-  // ---- 내 위치 버튼 / 역지오코딩 ----
-  window.__thumbFail = function (img) {
-    const box = img && img.parentNode;
-    if (box) box.innerHTML = '<svg aria-hidden="true"><use href="#glyph-photo"></use></svg>';
-  };
-
-  async function reverseRegion(lat, lon) {
-    try {
-      const res = await fetch(`/api/reverse?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`, { cache: 'no-store' });
-      if (!res.ok) return null;
-      const d = await res.json();
-      return d || null;
-    } catch (e) { return null; }
-  }
-
-  // 위도·경도 숫자(예: "35.8878,128.5897")는 지역명으로 쓰지 않는다.
-  function isCoordText(s) {
-    const t = String(s || '').trim();
-    return !!t && /^[-+]?\d/.test(t);
-  }
-  function cleanRegionName(rev) {
-    if (!rev || rev.ok === false) return '';
-    const r = String(rev.region || '').trim();
-    if (!r || isCoordText(r)) return '';
-    return r;
-  }
-
-  function useMyLocation() {
-    const btn = document.getElementById('btn-geo');
-    const label = document.getElementById('btn-geo-label');
-    if (!navigator.geolocation) { toast('이 브라우저에서는 위치 기능을 사용할 수 없어요'); return; }
-    btn.classList.add('busy');
-    label.textContent = '확인 중…';
-    navigator.geolocation.getCurrentPosition(async (pos) => {
-      const lat = Number(pos.coords.latitude.toFixed(6));
-      const lon = Number(pos.coords.longitude.toFixed(6));
-      const rev = await reverseRegion(lat, lon);
-      const region = cleanRegionName(rev);
-      btn.classList.remove('busy');
-      label.textContent = '내 위치';
-      if (!region) {
-        // 실패 시 위도·경도 숫자를 입력칸에 채우지 않는다.
-        const input = document.getElementById('region-input');
-        if (isCoordText(input.value)) input.value = '';
-        toast('주소를 불러오지 못했어요. 직접 입력해 주세요.');
-        return;
+      // 서버를 거치지 않은 값이 섞여도 허용 도메인(영상/썸네일/원본 링크)만 화면에 쓴다.
+      function isSafeVideoUrl(u) {
+        return typeof u === 'string' && u.indexOf('https://video.twimg.com/') === 0 && /\.mp4(\?|#|$)/i.test(u);
       }
-      try { localStorage.setItem(GEO_KEY, JSON.stringify({ lat, lon, region, ts: Date.now() })); } catch (e) {}
-      document.getElementById('region-input').value = region;
-      try { localStorage.setItem('used_last_region', region); } catch (e) {}
-      btn.classList.add('active');
-      document.getElementById('sort-sel').value = 'distance';
-      toast(`현재 위치 반영: ${region} · 거리순`);
-      if (isLeoContext()) { renderLeoResults(); return; }
-      if (document.getElementById('q-input').value.trim()) doSearch();
-    }, (err) => {
-      btn.classList.remove('busy');
-      label.textContent = '내 위치';
-      if (err && err.code === 1) toast('위치 권한이 꺼져 있어요. 브라우저에서 위치를 허용해 주세요');
-      else if (err && err.code === 3) toast('위치 확인 시간이 초과됐어요. 다시 눌러 주세요');
-      else toast('현재 위치를 확인하지 못했어요');
-    }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 });
-  }
+      function isSafeThumbUrl(u) {
+        return typeof u === 'string' && u.indexOf('https://pbs.twimg.com/') === 0 && !/ogp/i.test(u);
+      }
+      function isSafeTweetUrl(u) {
+        return typeof u === 'string' && /^https:\/\/(x\.com|www\.x\.com|mobile\.x\.com|twitter\.com|www\.twitter\.com)\/.+\/status\//.test(u);
+      }
 
-  // Events
-  document.getElementById('btn-search').addEventListener('click', doSearch);
-  document.getElementById('q-input').addEventListener('keydown', e => { if (e.key === 'Enter') doSearch(); });
-  document.getElementById('region-input').addEventListener('change', () => {
-    if (document.getElementById('sort-sel').value === 'distance') {
-      if (isLeoContext()) { renderLeoResults(); return; }
-      if (document.getElementById('q-input').value.trim()) doSearch();
-    }
-  });
-  document.getElementById('sort-sel').addEventListener('change', () => {
-    if (document.getElementById('sort-sel').value === 'distance') {
-      const hasLoc = !!((document.getElementById('region-input').value || '').trim() || getGeo());
-      toast(hasLoc ? '위치 정보가 있는 매물을 우선 정렬했어요' : '지역이나 내 위치를 먼저 설정해 주세요');
-    }
-    if (isLeoContext()) { renderLeoResults(); return; }
-    if (document.getElementById('q-input').value.trim()) doSearch();
-  });
-  document.getElementById('btn-geo').addEventListener('click', useMyLocation);
-  document.getElementById('platform-sel').addEventListener('change', () => {
-    try { localStorage.setItem('used_last_platform', getPlatform()); } catch (e) {}
-    if (isLeoContext()) { renderLeoResults(); return; }
-    if (document.getElementById('q-input').value.trim()) doSearch();
-  });
-  document.getElementById('hide-bait').addEventListener('change', () => {
-    hideBaitTouched = true;
-    if (isLeoContext()) { renderLeoResults(); return; }
-    if (document.getElementById('q-input').value.trim()) doSearch();
-  });
-  ['min-price', 'max-price'].forEach(id => {
-    document.getElementById(id).addEventListener('input', () => {
-      if (isLeoContext()) renderLeoResults();
-    });
-  });
+      function sanitizeItem(raw, fallbackIndex) {
+        if (!raw || typeof raw !== 'object') return null;
+        if (!isSafeVideoUrl(raw.videoUrl)) return null;
+        var id = (raw.id === null || typeof raw.id === 'undefined') ? ('v' + fallbackIndex) : String(raw.id);
+        if (!id) return null;
+        return {
+          id: id,
+          index: (typeof raw.index === 'number' && raw.index > 0) ? raw.index : fallbackIndex,
+          videoUrl: raw.videoUrl,
+          fallbackUrl: isSafeVideoUrl(raw.fallbackUrl) ? raw.fallbackUrl : '',
+          thumb: isSafeThumbUrl(raw.thumb) ? raw.thumb : '',
+          tweetUrl: isSafeTweetUrl(raw.tweetUrl) ? raw.tweetUrl : '',
+          res: (typeof raw.res === 'string') ? raw.res : '',
+          width: Number(raw.width) || 0,
+          height: Number(raw.height) || 0
+        };
+      }
 
-  document.getElementById('recent-chips').addEventListener('click', e => {
-    const c = e.target.closest('[data-chip]');
-    if (!c) return;
-    document.getElementById('q-input').value = c.dataset.chip;
-    doSearch();
-  });
+      var state = {
+        items: [],
+        fetchedAt: '',
+        tab: 'live',
+        loading: false,
+        favs: loadJSON(LS_FAVS, {}),
+        watched: loadJSON(LS_WATCHED, []),
+        watchedItems: loadJSON(LS_WATCHED_ITEMS, {}),
+        modalOpen: false,
+        modalItem: null,
+        modalList: [],
+        modalIdx: -1,
+        usingFallback: false
+      };
+      if (!state.favs || typeof state.favs !== 'object' || Object.prototype.toString.call(state.favs) === '[object Array]') state.favs = {};
+      if (Object.prototype.toString.call(state.watched) !== '[object Array]') state.watched = [];
+      if (!state.watchedItems || typeof state.watchedItems !== 'object' || Object.prototype.toString.call(state.watchedItems) === '[object Array]') state.watchedItems = {};
 
-  document.getElementById('btn-clear-recents').addEventListener('click', () => {
-    try { localStorage.setItem('used_recent_v1', '[]'); } catch (e) {}
-    renderChips();
-    toast('최근 검색 기록을 지웠어요');
-  });
+      var watchedSet = {};
+      state.watched.forEach(function (id) {
+        if (typeof id === 'string' || typeof id === 'number') watchedSet[String(id)] = true;
+      });
 
-  document.getElementById('results-box').addEventListener('click', e => {
-    const link = e.target.closest('a.item-title[data-view-url]');
-    if (link) {
-      markViewed(link.dataset.viewUrl);
-      applyViewedDom();
-      return;
-    }
-    const btn = e.target.closest('[data-save-idx]');
-    if (!btn) return;
-    const it = lastItems[parseInt(btn.dataset.saveIdx, 10)];
-    if (!it) return;
-    const cur = getSaved();
-    cur.push({
-      id: String(Date.now()) + Math.random().toString(36).slice(2,6),
-      market: it.market, title: it.title, price: it.price, url: it.url,
-      thumb: it.thumb || '', region: it.region || '', time: it.time || '',
-    });
-    setSaved(cur);
-    toast('비교함에 담았어요!');
-  });
+      var gridEl = $('grid');
+      var stateEl = $('state');
+      var updatedAtEl = $('updatedAt');
+      var refreshBtn = $('refreshBtn');
+      var favCntEl = $('favCnt');
+      var watchCntEl = $('watchCnt');
+      var modalEl = $('modal');
+      var mTitleEl = $('mTitle');
+      var playerEl = $('player');
+      var playerMsgEl = $('playerMsg');
+      var closeBtn = $('closeBtn');
+      var favBtn = $('favBtn');
+      var nextBtn = $('nextBtn');
+      var originLink = $('originLink');
+      var toastEl = $('toast');
 
-  document.getElementById('saved-list').addEventListener('click', e => {
-    const link = e.target.closest('a.item-title[data-view-url]');
-    if (link) {
-      markViewed(link.dataset.viewUrl);
-      applyViewedDom();
-      return;
-    }
-    const btn = e.target.closest('[data-del-id]');
-    if (!btn) return;
-    setSaved(getSaved().filter(x => x.id !== btn.dataset.delId));
-  });
+      var toastTimer = null;
+      function toast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 2200);
+      }
 
-  // 외부 탭/앱에서 돌아왔을 때도 열람함 표시를 바로 맞춘다.
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) syncViewedFromStorage(); });
-  window.addEventListener('focus', syncViewedFromStorage);
-  window.addEventListener('storage', e => { if (e.key === VIEWED_KEY) syncViewedFromStorage(); });
-  document.getElementById('btn-clear-saved').addEventListener('click', () => {
-    setSaved([]); toast('비교함을 비웠어요');
-  });
+      function isFav(id) { return !!state.favs[id]; }
 
-  function switchTab(name) {
-    ['search', 'saved', 'tips'].forEach(t => document.getElementById('tab-' + t).classList.toggle('hidden', t !== name));
-    document.querySelectorAll('.nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
-    window.scrollTo({ top: 0, behavior: 'instant' });
-  }
-  document.querySelectorAll('.nav button').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+      function favEntries() {
+        var out = [];
+        Object.keys(state.favs).forEach(function (key) {
+          var v = state.favs[key];
+          var it = (v && v.item) ? v.item : v;
+          var savedAt = (v && typeof v.savedAt === 'number') ? v.savedAt : 0;
+          var clean = sanitizeItem(it, 1);
+          if (clean) out.push({ item: clean, savedAt: savedAt });
+        });
+        out.sort(function (a, b) { return b.savedAt - a.savedAt; });
+        return out.map(function (e) { return e.item; });
+      }
 
-  // Init
-  renderChips();
-  renderSaved();
-  renderTips();
-  try {
-    document.getElementById('q-input').value = '';
-    const lr = localStorage.getItem('used_last_region');
-    if (lr && !isCoordText(lr)) {
-      document.getElementById('region-input').value = lr;
-    } else if (lr) {
-      // 예전 버전이 저장해 둔 위도·경도 숫자 문자열은 버린다.
-      try { localStorage.removeItem('used_last_region'); } catch (e) {}
-    }
-    const lp = localStorage.getItem('used_last_platform');
-    if (lp) document.getElementById('platform-sel').value = lp;
-    if (getGeo()) document.getElementById('btn-geo').classList.add('active');
-  } catch (e) {}
+      function activeList() {
+        if (state.tab === 'fav') return favEntries();
+        if (state.tab === 'watched') {
+          var arr = [];
+          state.watched.forEach(function (id) {
+            var snap = state.watchedItems[String(id)];
+            var it = sanitizeItem(snap, arr.length + 1);
+            if (it) arr.push(it);
+          });
+          return arr;
+        }
+        return state.items;
+      }
 
-  // PWA: service worker registration + immediate update on page open
-  if ('serviceWorker' in navigator) {
-    const hadController = !!navigator.serviceWorker.controller;
-    let reloaded = false;
-    navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (!hadController || reloaded) return;
-      reloaded = true;
-      window.location.reload();
-    });
-    navigator.serviceWorker.register('/sw.js').then((reg) => {
-      reg.update().catch(() => {});
-      reg.addEventListener('updatefound', () => {
-        const nw = reg.installing;
-        if (!nw) return;
-        nw.addEventListener('statechange', () => {
-          if (nw.state === 'installed' && navigator.serviceWorker.controller) {
-            nw.postMessage({ type: 'SKIP_WAITING' });
+      function updateCounts() {
+        favCntEl.textContent = String(Object.keys(state.favs).length);
+        watchCntEl.textContent = String(state.watched.length);
+      }
+
+      function updateMeta() {
+        if (state.fetchedAt) {
+          updatedAtEl.textContent = '최근 갱신 ' + state.fetchedAt + ' · ' + state.items.length + '개';
+        } else {
+          updatedAtEl.textContent = state.items.length ? (state.items.length + '개') : '';
+        }
+      }
+
+      function showState(kind, msg) {
+        if (!kind) {
+          stateEl.hidden = true;
+          stateEl.textContent = '';
+          return;
+        }
+        gridEl.hidden = true;
+        stateEl.hidden = false;
+        stateEl.textContent = '';
+        if (kind === 'loading') {
+          var sp = document.createElement('div');
+          sp.className = 'spinner';
+          stateEl.appendChild(sp);
+          var p = document.createElement('p');
+          p.textContent = '영상을 불러오는 중…';
+          stateEl.appendChild(p);
+          return;
+        }
+        if (kind === 'error') {
+          var icon = document.createElement('div');
+          icon.className = 'state-icon';
+          icon.textContent = '⚠';
+          stateEl.appendChild(icon);
+          var pe = document.createElement('p');
+          pe.textContent = msg || '불러오지 못했어요.';
+          stateEl.appendChild(pe);
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'retry-btn';
+          btn.textContent = '다시 시도';
+          btn.addEventListener('click', function () {
+            showState('loading');
+            loadVideos(true);
+          });
+          stateEl.appendChild(btn);
+          return;
+        }
+        var messages = {
+          live: '표시할 영상이 없어요.\n오른쪽 위 새로고침을 눌러 보세요.',
+          fav: '아직 즐겨찾기한 영상이 없어요.\n카드의 별(☆)을 눌러 저장해 보세요.',
+          watched: '아직 시청한 영상이 없어요.\n영상을 눌러 재생하면 여기에 기록돼요.'
+        };
+        var sym = document.createElement('div');
+        sym.className = 'state-icon';
+        sym.textContent = state.tab === 'fav' ? '★' : (state.tab === 'watched' ? '🕘' : '🎬');
+        stateEl.appendChild(sym);
+        var pm = document.createElement('p');
+        pm.textContent = messages[state.tab] || messages.live;
+        pm.style.whiteSpace = 'pre-line';
+        stateEl.appendChild(pm);
+      }
+
+      function ratioClassOf(item) {
+        var w = item.width, h = item.height;
+        if (!w || !h) return 'r-h';
+        var ratio = w / h;
+        if (ratio < 0.8) return 'r-v';
+        if (ratio > 1.45) return 'r-h';
+        if (ratio > 1.1) return 'r-43';
+        return 'r-s';
+      }
+
+      function addPlaceholder(wrap) {
+        if (wrap.querySelector('.placeholder')) return;
+        var ph = document.createElement('div');
+        ph.className = 'placeholder';
+        ph.textContent = '▶';
+        wrap.appendChild(ph);
+      }
+
+      function addVideoPreview(wrap, item) {
+        if (wrap.querySelector('video.thumb-video')) return;
+        if (!isSafeVideoUrl(item.videoUrl)) {
+          addPlaceholder(wrap);
+          return;
+        }
+        var v = document.createElement('video');
+        v.className = 'thumb-video';
+        v.muted = true;
+        v.defaultMuted = true;
+        v.playsInline = true;
+        v.preload = 'metadata';
+        v.setAttribute('muted', '');
+        v.setAttribute('playsinline', '');
+        v.setAttribute('aria-hidden', 'true');
+        v.tabIndex = -1;
+        v.src = item.videoUrl + '#t=0.1';
+        v.addEventListener('loadeddata', function () {
+          try { v.currentTime = 0.1; } catch (e) {}
+        });
+        v.addEventListener('error', function () {
+          if (v.parentNode === wrap) wrap.removeChild(v);
+          addPlaceholder(wrap);
+        });
+        wrap.appendChild(v);
+      }
+
+      function toggleFav(item) {
+        var added = false;
+        if (state.favs[item.id]) {
+          delete state.favs[item.id];
+        } else {
+          state.favs[item.id] = { item: item, savedAt: Date.now() };
+          added = true;
+        }
+        saveJSON(LS_FAVS, state.favs);
+        updateCounts();
+        renderGrid();
+        updateModalFav();
+        toast(added ? '즐겨찾기에 저장했어요' : '즐겨찾기에서 뺐어요');
+      }
+
+      function markWatched(item) {
+        var id = item.id;
+        var old = state.watched.indexOf(id);
+        if (old >= 0) state.watched.splice(old, 1);
+        state.watched.unshift(id);
+        state.watchedItems[id] = item;
+        if (state.watched.length > WATCHED_LIMIT) {
+          var removed = state.watched.splice(WATCHED_LIMIT);
+          removed.forEach(function (rid) { delete state.watchedItems[String(rid)]; });
+        }
+        watchedSet[id] = true;
+        saveJSON(LS_WATCHED, state.watched);
+        saveJSON(LS_WATCHED_ITEMS, state.watchedItems);
+        updateCounts();
+        renderGrid();
+      }
+
+      function buildCard(item, list) {
+        var card = document.createElement('article');
+        card.className = 'card' + (watchedSet[item.id] ? ' watched' : '');
+        card.tabIndex = 0;
+        card.setAttribute('role', 'button');
+        card.setAttribute('aria-label', '#' + item.index + ' 영상 재생' + (item.res ? ' ' + item.res : ''));
+
+        var wrap = document.createElement('div');
+        wrap.className = 'thumb-wrap ' + ratioClassOf(item);
+
+        if (item.thumb) {
+          var img = document.createElement('img');
+          img.alt = '';
+          img.loading = 'lazy';
+          img.decoding = 'async';
+          img.referrerPolicy = 'no-referrer';
+          img.src = item.thumb;
+          img.addEventListener('error', function () {
+            if (img.parentNode === wrap) wrap.removeChild(img);
+            addVideoPreview(wrap, item);
+          });
+          wrap.appendChild(img);
+        } else {
+          addVideoPreview(wrap, item);
+        }
+
+        var hint = document.createElement('div');
+        hint.className = 'play-hint';
+        hint.textContent = '▶';
+        wrap.appendChild(hint);
+
+        var tl = document.createElement('div');
+        tl.className = 'badges-tl';
+        var idxB = document.createElement('span');
+        idxB.className = 'badge idx';
+        idxB.textContent = '#' + item.index;
+        tl.appendChild(idxB);
+        wrap.appendChild(tl);
+
+        var tr = document.createElement('div');
+        tr.className = 'badges-tr';
+        if (item.res) {
+          var resB = document.createElement('span');
+          resB.className = 'badge res';
+          resB.textContent = item.res;
+          tr.appendChild(resB);
+        }
+        var wB = document.createElement('span');
+        wB.className = 'badge watched-badge';
+        wB.textContent = '시청함';
+        tr.appendChild(wB);
+        wrap.appendChild(tr);
+
+        var star = document.createElement('button');
+        star.type = 'button';
+        star.className = 'star' + (isFav(item.id) ? ' on' : '');
+        star.textContent = isFav(item.id) ? '★' : '☆';
+        star.setAttribute('aria-label', isFav(item.id) ? '즐겨찾기 해제' : '즐겨찾기');
+        star.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          toggleFav(item);
+        });
+        star.addEventListener('keydown', function (ev) { ev.stopPropagation(); });
+        wrap.appendChild(star);
+
+        card.appendChild(wrap);
+
+        var open = function () { openPlayer(item, list); };
+        card.addEventListener('click', open);
+        card.addEventListener('keydown', function (ev) {
+          if (ev.key === 'Enter' || ev.key === ' ') {
+            ev.preventDefault();
+            open();
           }
         });
+        return card;
+      }
+
+      function renderGrid() {
+        var list = activeList();
+        gridEl.textContent = '';
+        if (!list.length) {
+          if (state.loading && !state.items.length) {
+            showState('loading');
+            return;
+          }
+          showState('empty');
+          return;
+        }
+        gridEl.hidden = false;
+        showState('');
+        list.forEach(function (item) {
+          gridEl.appendChild(buildCard(item, list));
+        });
+      }
+
+      function loadVideos(force) {
+        if (state.loading) return;
+        state.loading = true;
+        refreshBtn.classList.add('spinning');
+        refreshBtn.disabled = true;
+        if (!state.items.length) showState('loading');
+
+        var url = force ? '/api/videos?force=1' : '/api/videos';
+        fetch(url, { cache: 'no-store' })
+          .then(function (res) {
+            return res.json().then(function (data) {
+              return { status: res.status, data: data };
+            });
+          })
+          .then(function (result) {
+            var data = result.data || {};
+            if (!data.ok) throw new Error(data.error || ('HTTP ' + result.status));
+            var arr = (Object.prototype.toString.call(data.items) === '[object Array]') ? data.items : [];
+            var clean = [];
+            var used = {};
+            arr.forEach(function (raw, i) {
+              var it = sanitizeItem(raw, i + 1);
+              if (!it || used[it.id]) return;
+              used[it.id] = true;
+              clean.push(it);
+            });
+            state.items = clean;
+            state.fetchedAt = (typeof data.fetchedAt === 'string') ? data.fetchedAt : '';
+            updateMeta();
+            renderGrid();
+            updateCounts();
+          })
+          .catch(function (err) {
+            if (!state.items.length) {
+              showState('error', (err && err.message) ? err.message : '불러오지 못했어요.');
+            } else {
+              toast('새로고침에 실패했어요. 잠시 후 다시 시도해 주세요.');
+            }
+          })
+          .then(function () {
+            state.loading = false;
+            refreshBtn.classList.remove('spinning');
+            refreshBtn.disabled = false;
+          });
+      }
+
+      function updateModalFav() {
+        var on = !!(state.modalItem && isFav(state.modalItem.id));
+        favBtn.textContent = on ? '★ 즐겨찾기' : '☆ 즐겨찾기';
+        favBtn.classList.toggle('on', on);
+      }
+
+      function updateModalHead(item) {
+        mTitleEl.textContent = '';
+        var t = document.createElement('span');
+        t.textContent = '#' + item.index + (item.res ? ' · ' + item.res : '');
+        mTitleEl.appendChild(t);
+        if (watchedSet[item.id]) {
+          var w = document.createElement('span');
+          w.className = 'm-watched';
+          w.textContent = '시청함';
+          mTitleEl.appendChild(w);
+        }
+      }
+
+      function loadModalItem(item, autoplay) {
+        state.modalItem = item;
+        state.usingFallback = false;
+        updateModalHead(item);
+        updateModalFav();
+        nextBtn.disabled = state.modalList.length <= 1;
+
+        if (isSafeTweetUrl(item.tweetUrl)) {
+          originLink.href = item.tweetUrl;
+          originLink.hidden = false;
+        } else {
+          originLink.removeAttribute('href');
+          originLink.hidden = true;
+        }
+
+        playerMsgEl.hidden = true;
+        try { playerEl.pause(); } catch (e) {}
+        playerEl.poster = isSafeThumbUrl(item.thumb) ? item.thumb : '';
+
+        if (isSafeVideoUrl(item.videoUrl)) {
+          playerEl.src = item.videoUrl;
+          try { playerEl.load(); } catch (e) {}
+          if (autoplay) {
+            var p = playerEl.play();
+            if (p && p.catch) p.catch(function () {});
+          }
+        } else {
+          playerEl.removeAttribute('src');
+          playerMsgEl.hidden = false;
+        }
+      }
+
+      function openPlayer(item, list) {
+        state.modalList = (list && list.length ? list.slice() : [item]);
+        state.modalIdx = -1;
+        for (var i = 0; i < state.modalList.length; i++) {
+          if (state.modalList[i].id === item.id) { state.modalIdx = i; break; }
+        }
+        if (state.modalIdx < 0) {
+          state.modalList = [item];
+          state.modalIdx = 0;
+        }
+        state.modalOpen = true;
+        modalEl.hidden = false;
+        document.body.classList.add('modal-open');
+        if (!history.state || !history.state.twiModal) {
+          try { history.pushState({ twiModal: true }, ''); } catch (e) {}
+        }
+        markWatched(item);
+        loadModalItem(item, true);
+      }
+
+      function closePlayer(fromPop) {
+        if (!state.modalOpen) return;
+        state.modalOpen = false;
+        state.modalItem = null;
+        state.modalList = [];
+        state.modalIdx = -1;
+        state.usingFallback = false;
+
+        try { playerEl.pause(); } catch (e) {}
+        playerEl.removeAttribute('src');
+        playerEl.poster = '';
+        try { playerEl.load(); } catch (e) {}
+        playerMsgEl.hidden = true;
+        modalEl.hidden = true;
+        document.body.classList.remove('modal-open');
+
+        if (!fromPop && history.state && history.state.twiModal) {
+          try { history.back(); } catch (e) {}
+        }
+        renderGrid();
+      }
+
+      function playNext() {
+        if (!state.modalOpen || !state.modalList.length) return;
+        if (state.modalList.length <= 1) return;
+        var next = (state.modalIdx + 1) % state.modalList.length;
+        state.modalIdx = next;
+        var item = state.modalList[next];
+        markWatched(item);
+        updateModalHead(item);
+        loadModalItem(item, true);
+      }
+
+      function setTab(tab) {
+        if (tab !== 'live' && tab !== 'fav' && tab !== 'watched') return;
+        state.tab = tab;
+        var tabs = document.querySelectorAll('.tab');
+        Array.prototype.forEach.call(tabs, function (b) {
+          var on = b.getAttribute('data-tab') === tab;
+          b.classList.toggle('active', on);
+          b.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        try { window.scrollTo(0, 0); } catch (e) {}
+        renderGrid();
+      }
+
+      // --- events ---
+      refreshBtn.addEventListener('click', function () { loadVideos(true); });
+
+      Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
+        b.addEventListener('click', function () { setTab(b.getAttribute('data-tab')); });
       });
-    }).catch(() => {});
-  }
-})();
-</script>
+
+      closeBtn.addEventListener('click', function () { closePlayer(false); });
+      nextBtn.addEventListener('click', playNext);
+      favBtn.addEventListener('click', function () {
+        if (state.modalItem) toggleFav(state.modalItem);
+      });
+
+      playerEl.addEventListener('error', function () {
+        if (!state.modalOpen || !state.modalItem) return;
+        if (!playerEl.getAttribute('src')) return;
+        var it = state.modalItem;
+        if (!state.usingFallback && isSafeVideoUrl(it.fallbackUrl) && it.fallbackUrl !== it.videoUrl) {
+          state.usingFallback = true;
+          playerMsgEl.hidden = true;
+          playerEl.src = it.fallbackUrl;
+          try { playerEl.load(); } catch (e) {}
+          var p = playerEl.play();
+          if (p && p.catch) p.catch(function () {});
+        } else {
+          playerMsgEl.hidden = false;
+        }
+      });
+
+      window.addEventListener('popstate', function () {
+        if (state.modalOpen) closePlayer(true);
+      });
+
+      document.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Escape' && state.modalOpen) closePlayer(false);
+      });
+
+      // --- service worker (새 버전 즉시 반영) ---
+      if ('serviceWorker' in navigator) {
+        var hadController = !!navigator.serviceWorker.controller;
+        var reloading = false;
+        navigator.serviceWorker.addEventListener('controllerchange', function () {
+          if (!hadController || reloading) return;
+          reloading = true;
+          try { window.location.reload(); } catch (e) {}
+        });
+        window.addEventListener('load', function () {
+          navigator.serviceWorker.register('/sw.js').then(function (reg) {
+            try { reg.update(); } catch (e) {}
+          }).catch(function () {});
+        });
+      }
+
+      // --- init ---
+      updateCounts();
+      loadVideos(false);
+    })();
+  </script>
 </body>
 </html>

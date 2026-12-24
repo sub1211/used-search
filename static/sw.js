@@ -1,7 +1,7 @@
-// 중고 통합검색 service worker
+// 실시간 영상 목록 service worker (v2)
 // Network-first: always try the network first so a new deploy shows up immediately.
-// /api/ requests are never cached (live marketplace data).
-const CACHE_NAME = 'used-search-v1';
+// /api/ requests are never cached (live video list). Cross-origin media is not touched.
+const CACHE_NAME = 'video-list-v2';
 const CACHEABLE = /^\/($|index\.html$|manifest\.json$|icon.*\.(png|svg)$|sw\.js$)/;
 
 self.addEventListener('install', () => {
@@ -24,7 +24,7 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
+  if (url.origin !== self.location.origin) return; // video.twimg.com / pbs.twimg.com 등 외부 요청은 건드리지 않음
   if (url.pathname.startsWith('/api/')) return; // never cache API responses
 
   event.respondWith(

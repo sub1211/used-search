@@ -1,11 +1,13 @@
 {
-  "name": "중고 통합검색",
-  "short_name": "중고검색",
+  "name": "실시간 영상 목록",
+  "short_name": "영상목록",
+  "description": "실시간으로 올라오는 영상을 미리보기로 보고 앱 안에서 바로 재생하는 뷰어",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "theme_color": "#FF6F0F",
-  "background_color": "#F4F6F9",
+  "orientation": "portrait",
+  "theme_color": "#0b0f17",
+  "background_color": "#0b0f17",
   "icons": [
     {
       "src": "/icon-192.png",
