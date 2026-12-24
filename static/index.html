@@ -354,6 +354,9 @@ body { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
   ];
 
   let lastItems = [];
+  let leoData = null;
+  let hideBaitTouched = false;
+  const PF_NAMES = { daangn: '당근', bunjang: '번개장터', joongna: '중고나라', naver: '네이버 중고카페' };
 
   function fmt(n) {
     if (typeof n !== 'number' || isNaN(n)) return '가격문의';
@@ -448,10 +451,101 @@ body { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
     renderPlatformOpen(getPlatform());
   }
 
+  function timeToMinutes(t) {
+    if (!t) return 1e9;
+    if (t.indexOf('방금') >= 0) return 0;
+    const m = String(t).match(/(\d+)\s*(분|시간|일|주|개월|달|년)/);
+    if (!m) return 1e9;
+    const mult = { '분': 1, '시간': 60, '일': 1440, '주': 10080, '개월': 43200, '달': 43200, '년': 525600 }[m[2]] || 1;
+    return parseInt(m[1], 10) * mult;
+  }
+
+  function isLeoContext() {
+    if (!leoData) return false;
+    const q = (document.getElementById('q-input').value || '').trim();
+    return q === '' || q === leoData.query;
+  }
+
+  function getLeoFiltered() {
+    if (!leoData) return [];
+    const pf = getPlatform();
+    const sort = document.getElementById('sort-sel').value;
+    const hideBait = document.getElementById('hide-bait').checked;
+    const minP = parseInt(document.getElementById('min-price').value, 10) || 0;
+    const maxP = parseInt(document.getElementById('max-price').value, 10) || 0;
+    let arr = (leoData.items || []).slice();
+    if (pf !== 'all') {
+      const nm = PF_NAMES[pf] || pf;
+      arr = arr.filter(it => it.market === nm);
+    }
+    if (hideBait) arr = arr.filter(it => !(typeof it.price === 'number' && it.price <= 3000));
+    if (minP > 0) arr = arr.filter(it => typeof it.price === 'number' && it.price >= minP);
+    if (maxP > 0) arr = arr.filter(it => typeof it.price === 'number' && it.price <= maxP);
+    if (sort === 'high') arr.sort((a, b) => (b.price == null ? -1 : b.price) - (a.price == null ? -1 : a.price));
+    else if (sort === 'recent') arr.sort((a, b) => timeToMinutes(a.time) - timeToMinutes(b.time) || (a.price == null ? 1e12 : a.price) - (b.price == null ? 1e12 : b.price));
+    else arr.sort((a, b) => (a.price == null ? 1e12 : a.price) - (b.price == null ? 1e12 : b.price));
+    return arr;
+  }
+
+  function renderLeoResults() {
+    if (!leoData) return;
+    const po = document.getElementById('platform-open');
+    po.classList.add('hidden');
+    po.innerHTML = '';
+    const items = getLeoFiltered();
+    lastItems = items;
+    const total = (leoData.items || []).length;
+    document.getElementById('res-heading').textContent = `3사 통합 · "${leoData.query}"`;
+    const subParts = [items.length === total ? `${items.length}건` : `${items.length}건 / 전체 ${total}건`];
+    if (leoData.updatedAt) subParts.push(`${leoData.updatedAt} 기준`);
+    document.getElementById('res-sub').textContent = subParts.join(' · ');
+    document.getElementById('stats-strip').classList.add('hidden');
+    const box = document.getElementById('results-box');
+    if (!items.length) {
+      box.innerHTML = '<div class="empty">조건에 맞는 매물이 없어요. 필터나 가격 범위를 조정해 보세요.</div>';
+      return;
+    }
+    box.innerHTML = items.map((it, idx) => `
+      <div class="item">
+        <div class="item-main">
+          <a class="item-title" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer" title="눌러서 매물/앱 열기">${esc(it.title)}</a>
+          <div class="item-meta">
+            <span class="badge ${badgeClass(it.market)}">${esc(it.market)}</span>
+            ${it.region ? `<span>${esc(it.region)}</span>` : ''}
+            ${it.time ? `<span>${esc(it.time)}</span>` : ''}
+          </div>
+        </div>
+        <div class="item-actions">
+          <span class="item-price mono">${fmt(it.price)}</span>
+          <button class="btn btn-sm" data-save-idx="${idx}">+ 비교</button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  async function loadLeoResults() {
+    try {
+      const res = await fetch('/api/leo-results', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!data || !Array.isArray(data.items) || !data.items.length) return;
+      leoData = data;
+      document.getElementById('platform-sel').value = 'all';
+      if (!hideBaitTouched) document.getElementById('hide-bait').checked = false;
+      renderLeoResults();
+    } catch (e) {}
+  }
+
   async function doSearch() {
     const q = (document.getElementById('q-input').value || '').trim();
     if (!q) { toast('검색어를 입력해 주세요'); return; }
     pushRecent(q);
+    if (leoData && q === leoData.query) {
+      if (!hideBaitTouched) document.getElementById('hide-bait').checked = false;
+      renderLeoResults();
+      return;
+    }
+    if (!hideBaitTouched) document.getElementById('hide-bait').checked = true;
     const pf = getPlatform();
     renderPlatformOpen(pf);
     try { localStorage.setItem('used_last_region', document.getElementById('region-input').value.trim()); } catch (e) {}
@@ -585,15 +679,24 @@ body { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
   document.getElementById('q-input').addEventListener('input', refreshPlatformOpen);
   document.getElementById('region-input').addEventListener('input', refreshPlatformOpen);
   document.getElementById('sort-sel').addEventListener('change', () => {
+    if (isLeoContext()) { renderLeoResults(); return; }
     refreshPlatformOpen();
     if (document.getElementById('q-input').value.trim()) doSearch();
   });
   document.getElementById('platform-sel').addEventListener('change', () => {
     try { localStorage.setItem('used_last_platform', getPlatform()); } catch (e) {}
+    if (isLeoContext()) { renderLeoResults(); return; }
     if (document.getElementById('q-input').value.trim()) doSearch();
   });
   document.getElementById('hide-bait').addEventListener('change', () => {
+    hideBaitTouched = true;
+    if (isLeoContext()) { renderLeoResults(); return; }
     if (document.getElementById('q-input').value.trim()) doSearch();
+  });
+  ['min-price', 'max-price'].forEach(id => {
+    document.getElementById(id).addEventListener('input', () => {
+      if (isLeoContext()) renderLeoResults();
+    });
   });
 
   document.getElementById('recent-chips').addEventListener('click', e => {
@@ -656,14 +759,14 @@ body { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
   renderSaved();
   renderTips();
   try {
-    const lq = localStorage.getItem('used_last_query');
-    if (lq) document.getElementById('q-input').value = lq;
+    document.getElementById('q-input').value = '';
     const lr = localStorage.getItem('used_last_region');
     if (lr) document.getElementById('region-input').value = lr;
     const lp = localStorage.getItem('used_last_platform');
     if (lp) document.getElementById('platform-sel').value = lp;
   } catch (e) {}
   renderPlatformOpen('all');
+  loadLeoResults();
 
   // PWA: service worker registration + immediate update on page open
   if ('serviceWorker' in navigator) {

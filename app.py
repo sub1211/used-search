@@ -130,6 +130,15 @@ def health():
     return jsonify(ok=True)
 
 
+@app.get("/api/leo-results")
+def leo_results():
+    resp = send_from_directory(app.static_folder, "leo-results.json", mimetype="application/json")
+    resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    resp.headers["Pragma"] = "no-cache"
+    resp.headers["Expires"] = "0"
+    return resp
+
+
 @app.get("/api/load")
 def load():
     return jsonify(
