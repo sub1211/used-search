@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="중고 통합검색">
+  <rect width="512" height="512" rx="112" fill="#FF6F0F"/>
+  <circle cx="228" cy="228" r="108" fill="none" stroke="#FFFFFF" stroke-width="40"/>
+  <line x1="310" y1="310" x2="408" y2="408" stroke="#FFFFFF" stroke-width="48" stroke-linecap="round"/>
+</svg>

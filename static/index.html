@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>중고 통합검색</title>
+<meta name="theme-color" content="#FF6F0F">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" type="image/svg+xml" href="/icon.svg">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<style>
+/*
+  Design: Clean Korean secondhand marketplace finder (house-look lean).
+  Neutral crisp light/dark friendly canvas, orange Daangn + red Bunjang + emerald Joongna badges.
+  High contrast >=4.5:1, >=44px tap targets, safe-area padding.
+*/
+:root {
+  --bg: #F4F6F9;
+  --card: #FFFFFF;
+  --border: #E2E7EE;
+  --text: #14181F;
+  --muted: #647082;
+  --accent: #FF6F0F;
+  --joongna: #03C75A;
+  --bunjang: #E53935;
+  --daangn: #FF6F0F;
+  --naver: #19B562;
+  --pill-bg: #EEF1F6;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0F1217;
+    --card: #181D25;
+    --border: #2A323F;
+    --text: #F1F5F9;
+    --muted: #98A4B5;
+    --pill-bg: #232A36;
+  }
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body {
+  margin: 0; padding: 0;
+  background: var(--bg); color: var(--text);
+  font-family: Pretendard, -apple-system, BlinkMacSystemFont, sans-serif;
+  line-height: 1.45;
+  overflow-x: hidden;
+}
+body { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
+.mono { font-variant-numeric: tabular-nums; }
+.wrap { max-width: 820px; margin: 0 auto; padding: 14px 14px 18px; }
+
+.top-head {
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 10px;
+  margin-bottom: 12px;
+}
+.top-head h1 { margin: 0; font-size: 23px; font-weight: 800; letter-spacing: -.02em; }
+.top-head p { margin: 3px 0 0; font-size: 13px; color: var(--muted); }
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 13px;
+  margin-bottom: 11px;
+}
+.search-row { display: flex; gap: 7px; }
+.search-row input {
+  flex: 1; min-width: 0; min-height: 46px;
+  background: var(--bg); color: var(--text);
+  border: 1.5px solid var(--border); border-radius: 12px;
+  padding: 10px 13px; font-size: 15px; font-family: inherit; outline: none;
+}
+.search-row input:focus { border-color: var(--accent); }
+.btn {
+  min-height: 46px; border-radius: 12px; border: 1px solid var(--border);
+  background: var(--pill-bg); color: var(--text);
+  font-size: 14px; font-weight: 700; font-family: inherit;
+  padding: 8px 14px; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  text-decoration: none;
+}
+.btn:active { transform: scale(.97); }
+.btn-go { background: var(--accent); border-color: var(--accent); color: #fff; min-width: 72px; }
+.btn-sm { min-height: 36px; padding: 5px 10px; font-size: 12px; border-radius: 9px; }
+
+.opts {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 9px;
+}
+.opts input, .opts select {
+  width: 100%; min-height: 40px;
+  background: var(--bg); color: var(--text);
+  border: 1px solid var(--border); border-radius: 10px;
+  padding: 6px 9px; font-size: 13px; font-family: inherit;
+}
+.opt-line {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin-top: 8px; font-size: 12px; color: var(--muted);
+}
+.chk-label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; min-height: 32px; }
+
+/* Quick chips */
+.chips { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 4px; margin-top: 8px; }
+.chip {
+  flex: 0 0 auto; min-height: 34px; padding: 6px 11px;
+  background: var(--pill-bg); border: 1px solid var(--border); border-radius: 999px;
+  font-size: 12px; font-weight: 600; color: var(--text); cursor: pointer;
+}
+.recent-head {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-top: 10px;
+}
+.recent-label { font-size: 12px; font-weight: 700; color: var(--muted); }
+.recent-clear {
+  min-height: 30px; padding: 3px 9px; border-radius: 8px;
+  border: 1px solid var(--border); background: transparent; color: var(--muted);
+  font-size: 11px; font-weight: 600; font-family: inherit; cursor: pointer;
+}
+.recent-clear:active { transform: scale(.97); }
+.recent-empty { flex: 0 0 auto; font-size: 12px; color: var(--muted); padding: 6px 2px; }
+
+/* Market quick links */
+.platform-open { margin-bottom: 10px; }
+.platform-open .m-link { min-height: 50px; }
+.m-link {
+  display: flex; flex-direction: column; justify-content: space-between;
+  min-height: 58px; padding: 10px 12px;
+  border-radius: 12px; border: 1px solid var(--border);
+  background: var(--bg); text-decoration: none; color: var(--text);
+  font-weight: 700; font-size: 14px;
+}
+.m-link small { font-size: 11px; font-weight: 500; color: var(--muted); margin-top: 2px; }
+.m-daangn { border-left: 4px solid var(--daangn); }
+.m-bunjang { border-left: 4px solid var(--bunjang); }
+.m-joongna { border-left: 4px solid var(--joongna); }
+.m-naver { border-left: 4px solid var(--naver); }
+
+/* Stats */
+.stats {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px;
+}
+.stat {
+  background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
+  padding: 8px 5px; text-align: center;
+}
+.stat strong { display: block; font-size: 14px; font-weight: 800; }
+.stat span { font-size: 11px; color: var(--muted); }
+
+/* Item cards */
+.item {
+  display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+  padding: 11px 0; border-bottom: 1px solid var(--border);
+}
+.item:last-child { border-bottom: 0; padding-bottom: 2px; }
+.item-main { flex: 1; min-width: 0; }
+.item-title {
+  display: block; font-size: 14px; font-weight: 700; color: var(--text);
+  text-decoration: none; margin-bottom: 4px;
+  word-break: break-word;
+}
+.item-meta { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
+.badge {
+  font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 5px; color: #fff;
+}
+.b-joongna { background: var(--joongna); }
+.b-daangn { background: var(--daangn); }
+.b-bunjang { background: var(--bunjang); }
+.b-etc { background: #64748B; }
+.item-price { font-size: 15px; font-weight: 800; color: var(--text); white-space: nowrap; }
+.item-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+
+/* Compare form */
+.cmp-form { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-bottom: 10px; }
+.cmp-form input, .cmp-form select {
+  min-height: 42px; background: var(--bg); color: var(--text);
+  border: 1px solid var(--border); border-radius: 10px; padding: 7px 10px; font-size: 13px; font-family: inherit;
+}
+
+.notice {
+  font-size: 12px; color: var(--muted); background: var(--bg);
+  border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px; margin-top: 8px;
+}
+.err { color: #DC2626; font-size: 13px; font-weight: 600; padding: 10px 0; }
+.empty { text-align: center; color: var(--muted); font-size: 13px; padding: 22px 0; }
+
+/* Nav */
+.nav {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+  background: var(--card); border-top: 1px solid var(--border);
+  padding: 6px 10px calc(8px + env(safe-area-inset-bottom));
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+}
+.nav button {
+  min-height: 46px; border: 0; border-radius: 10px; background: transparent;
+  color: var(--muted); font-family: inherit; font-size: 12px; font-weight: 700;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  cursor: pointer;
+}
+.nav button.active { color: var(--accent); background: rgba(255,111,15,.11); }
+.nav .glyph { width: 19px; height: 19px; }
+
+.toast {
+  position: fixed; left: 50%; transform: translateX(-50%);
+  bottom: calc(74px + env(safe-area-inset-bottom));
+  background: #1E293B; color: #fff; padding: 8px 14px; border-radius: 999px;
+  font-size: 13px; font-weight: 600; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 80;
+}
+.toast.show { opacity: 1; }
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+<svg style="display:none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="glyph-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="11" cy="11" r="7"></circle>
+    <line x1="16.5" y1="16.5" x2="21" y2="21"></line>
+  </symbol>
+  <symbol id="glyph-tag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path>
+    <circle cx="7" cy="7" r="1.2" fill="currentColor" stroke="none"></circle>
+  </symbol>
+  <symbol id="glyph-check-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="10"></circle>
+    <polyline points="8 12.5 11 15.5 16 9.5"></polyline>
+  </symbol>
+</svg>
+<div class="wrap">
+  <div class="top-head">
+    <div>
+      <h1>중고 통합검색</h1>
+      <p>중고나라 실시간 조회 + 당근 · 번개장터 원탭 비교</p>
+    </div>
+  </div>
+
+  <!-- TAB 1: SEARCH -->
+  <section id="tab-search">
+    <div class="card">
+      <div class="search-row">
+        <input id="q-input" type="text" placeholder="예: 전기히터, 아이폰 15, 카라비너" enterkeyhint="search">
+        <button class="btn btn-go" id="btn-search">검색</button>
+      </div>
+      <div class="opts">
+        <input id="min-price" type="number" inputmode="numeric" placeholder="최소 가격(원)">
+        <input id="max-price" type="number" inputmode="numeric" placeholder="최대 가격(원)">
+        <select id="sort-sel">
+          <option value="low" selected>최저가순</option>
+          <option value="recent">최신순</option>
+          <option value="high">최고가순</option>
+        </select>
+        <select id="platform-sel" aria-label="플랫폼 선택">
+          <option value="all" selected>전체 플랫폼</option>
+          <option value="joongna">중고나라</option>
+          <option value="daangn">당근</option>
+          <option value="bunjang">번개장터</option>
+          <option value="naver">네이버 중고카페</option>
+        </select>
+      </div>
+      <div class="opt-line">
+        <label class="chk-label">
+          <input type="checkbox" id="hide-bait" checked>
+          <span>3,000원 이하 미끼·업체글 숨기기</span>
+        </label>
+        <input id="region-input" type="text" value="" placeholder="지역(예: 대구)" style="width:110px;min-height:32px;padding:4px 8px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:12px;">
+      </div>
+      <div class="recent-head">
+        <span class="recent-label">최근 검색</span>
+        <button type="button" class="recent-clear" id="btn-clear-recents">기록 지우기</button>
+      </div>
+      <div class="chips" id="recent-chips"></div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <strong style="font-size:14px;" id="res-heading">중고나라 실시간 매물</strong>
+        <span style="font-size:12px;color:var(--muted);" id="res-sub"></span>
+      </div>
+      <div id="platform-open" class="platform-open hidden"></div>
+      <div class="stats hidden" id="stats-strip"></div>
+      <div id="results-box">
+        <div class="empty">검색어를 입력하고 <strong>검색</strong>을 누르면 중고나라 판매중 매물을 바로 불러와요!<br><span style="font-size:12px;">당근·번개장터·네이버 중고카페는 위 <strong>플랫폼</strong>에서 골라 검색하면 바로 열기 버튼이 나타나요.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: COMPARE / WISHLIST -->
+  <section id="tab-saved" class="hidden">
+    <div class="card">
+      <div style="font-size:14px;font-weight:700;margin-bottom:8px;">매물 직접 추가 (당근 · 번개장터 등 비교)</div>
+      <div class="cmp-form">
+        <select id="add-market">
+          <option value="당근">당근</option>
+          <option value="번개장터">번개장터</option>
+          <option value="중고나라">중고나라</option>
+          <option value="기타">기타</option>
+        </select>
+        <input id="add-price" type="number" inputmode="numeric" placeholder="가격 (원)">
+        <input id="add-title" type="text" placeholder="상품명" style="grid-column:1/-1;">
+        <input id="add-url" type="text" placeholder="링크 URL (선택)" style="grid-column:1/-1;">
+      </div>
+      <button class="btn btn-go" id="btn-add-item" style="width:100%;">비교함에 추가 (최저가 자동 정렬)</button>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <strong style="font-size:14px;">내 관심 매물 비교함 (<span id="saved-count">0</span>)</strong>
+        <button class="btn btn-sm" id="btn-clear-saved">비우기</button>
+      </div>
+      <div id="saved-list"></div>
+      <div class="empty" id="saved-empty">검색 결과의 <strong>+ 비교</strong> 버튼이나 위 입력란으로 매물을 모아 최저가 순으로 비교해 보세요.</div>
+    </div>
+  </section>
+
+  <!-- TAB 3: CHECKLIST -->
+  <section id="tab-tips" class="hidden">
+    <div class="card">
+      <strong style="display:block;font-size:15px;margin-bottom:9px;">안전거래 체크리스트</strong>
+      <div id="tips-list"></div>
+    </div>
+    <div class="card">
+      <strong style="display:block;font-size:14px;margin-bottom:8px;">사기 조회 바로가기</strong>
+      <a class="m-link" href="https://thecheat.co.kr/" target="_blank" rel="noopener noreferrer" style="border-left:4px solid #2563EB;">
+        <span>더치트 사기 피해 조회</span><small>계좌·연락처 검색 ↗</small>
+      </a>
+    </div>
+  </section>
+</div>
+
+<nav class="nav">
+  <button data-tab="search" class="active">
+    <svg class="glyph" aria-hidden="true"><use href="#glyph-search"></use></svg>
+    <span>통합검색</span>
+  </button>
+  <button data-tab="saved">
+    <svg class="glyph" aria-hidden="true"><use href="#glyph-tag"></use></svg>
+    <span>비교함</span>
+  </button>
+  <button data-tab="tips">
+    <svg class="glyph" aria-hidden="true"><use href="#glyph-check-circle"></use></svg>
+    <span>거래체크</span>
+  </button>
+</nav>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const DEFAULT_CHIPS = ['전기히터', '아이폰 15', '카라비너', '맥세이프 그립톡', '에어팟'];
+  const TIPS = [
+    { id: 't1', t: '시세보다 30% 이상 싸면 의심하기', d: '급처·이사 핑계 + 선입금 유도는 대표 사기 패턴이에요.' },
+    { id: 't2', t: '더치트·경찰청 계좌/번호 조회', d: '입금 전 판매자 연락처와 계좌번호를 반드시 확인하세요.' },
+    { id: 't3', t: '안전결제(페이) 또는 직거래 우선', d: '외부 결제 링크·카톡 초대 링크는 클릭하지 마세요.' },
+    { id: 't4', t: '택배거래 시 실물 영상·날짜 메모 요청', d: '작동 확인 영상과 오늘 날짜 종이를 함께 찍어 달라고 하세요.' },
+  ];
+
+  let lastItems = [];
+
+  function fmt(n) {
+    if (typeof n !== 'number' || isNaN(n)) return '가격문의';
+    return n.toLocaleString('ko-KR') + '원';
+  }
+  function toast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg; el.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => el.classList.remove('show'), 2000);
+  }
+  function esc(s) {
+    return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+  function badgeClass(m) {
+    if (m === '중고나라') return 'b-joongna';
+    if (m === '당근') return 'b-daangn';
+    if (m === '번개장터') return 'b-bunjang';
+    return 'b-etc';
+  }
+
+  function getSaved() {
+    try { return JSON.parse(localStorage.getItem('used_saved_v1') || '[]'); } catch (e) { return []; }
+  }
+  function setSaved(arr) {
+    try { localStorage.setItem('used_saved_v1', JSON.stringify(arr)); } catch (e) {}
+    renderSaved();
+  }
+  function getRecents() {
+    try {
+      const raw = localStorage.getItem('used_recent_v1');
+      if (raw !== null) {
+        const a = JSON.parse(raw);
+        return Array.isArray(a) ? a : [];
+      }
+    } catch (e) {}
+    return DEFAULT_CHIPS;
+  }
+  function pushRecent(q) {
+    const arr = [q, ...getRecents().filter(x => x !== q)].slice(0, 8);
+    try { localStorage.setItem('used_recent_v1', JSON.stringify(arr)); } catch (e) {}
+    try { localStorage.setItem('used_last_query', q); } catch (e) {}
+    renderChips();
+  }
+
+  function renderChips() {
+    const box = document.getElementById('recent-chips');
+    const list = getRecents();
+    if (!list.length) {
+      box.innerHTML = '<span class="recent-empty">최근 검색 기록이 없어요. 검색하면 여기에 쌓여요.</span>';
+      return;
+    }
+    box.innerHTML = list.map(c => `<button class="chip" data-chip="${esc(c)}">${esc(c)}</button>`).join('');
+  }
+
+  function getPlatform() {
+    return document.getElementById('platform-sel').value || 'all';
+  }
+
+  function buildPlatformLink(pf) {
+    const q = (document.getElementById('q-input').value || '').trim();
+    const region = (document.getElementById('region-input').value || '').trim();
+    const sort = document.getElementById('sort-sel').value;
+    const eq = encodeURIComponent(q || '전기히터');
+    const eqReg = encodeURIComponent((region ? region + ' ' : '') + (q || '전기히터'));
+    const bSort = sort === 'low' ? 'price_asc' : (sort === 'high' ? 'price_desc' : 'date');
+    if (pf === 'daangn') return { cls: 'm-daangn', name: '당근 검색', sub: region ? `${region} 매물` : '전국 동네매물', url: `https://www.daangn.com/kr/buy-sell/?search=${eq}&only_on_sale=true` };
+    if (pf === 'bunjang') return { cls: 'm-bunjang', name: '번개장터 검색', sub: sort === 'low' ? '저가순 정렬' : (sort === 'high' ? '고가순 정렬' : '최신순 정렬'), url: `https://m.bunjang.co.kr/search/products?q=${eq}&order=${bSort}` };
+    if (pf === 'naver') return { cls: 'm-naver', name: '네이버 중고카페 검색', sub: '최신 글 통합', url: `https://search.naver.com/search.naver?where=article&query=${eqReg}+site%3Acafe.naver.com%2Fjoonggonara` };
+    return null;
+  }
+
+  function renderPlatformOpen(pf) {
+    const box = document.getElementById('platform-open');
+    const link = (pf === 'daangn' || pf === 'bunjang' || pf === 'naver') ? buildPlatformLink(pf) : null;
+    if (!link) {
+      box.classList.add('hidden');
+      box.innerHTML = '';
+      return;
+    }
+    box.classList.remove('hidden');
+    box.innerHTML = `
+      <a class="m-link ${link.cls}" href="${link.url}" target="_blank" rel="noopener noreferrer">
+        <span>${link.name}</span><small>${esc(link.sub)} ↗</small>
+      </a>
+    `;
+  }
+
+  function refreshPlatformOpen() {
+    const box = document.getElementById('platform-open');
+    if (box.classList.contains('hidden')) return;
+    renderPlatformOpen(getPlatform());
+  }
+
+  async function doSearch() {
+    const q = (document.getElementById('q-input').value || '').trim();
+    if (!q) { toast('검색어를 입력해 주세요'); return; }
+    pushRecent(q);
+    const pf = getPlatform();
+    renderPlatformOpen(pf);
+    try { localStorage.setItem('used_last_region', document.getElementById('region-input').value.trim()); } catch (e) {}
+    try { localStorage.setItem('used_last_max', document.getElementById('max-price').value.trim()); } catch (e) {}
+    try { localStorage.setItem('used_last_platform', pf); } catch (e) {}
+
+    if (pf !== 'all' && pf !== 'joongna') {
+      const names = { daangn: '당근', bunjang: '번개장터', naver: '네이버 중고카페' };
+      const nm = names[pf] || pf;
+      document.getElementById('res-heading').textContent = `${nm} "${q}" 선택됨`;
+      document.getElementById('res-sub').textContent = '1탭 이동';
+      document.getElementById('stats-strip').classList.add('hidden');
+      document.getElementById('results-box').innerHTML = `<div class="empty">${nm}은(는) 외부 서버 봇 차단이 걸려 있어 위 <strong>열기 버튼</strong>으로 바로 열 수 있어요.</div>`;
+      return;
+    }
+
+    const sort = document.getElementById('sort-sel').value;
+    const minP = document.getElementById('min-price').value.trim();
+    const maxP = document.getElementById('max-price').value.trim();
+    const hideBait = document.getElementById('hide-bait').checked ? '1' : '0';
+
+    document.getElementById('res-heading').textContent = `중고나라 "${q}" 조회 중…`;
+    document.getElementById('res-sub').textContent = '';
+    document.getElementById('results-box').innerHTML = '<div class="empty">실시간 매물을 불러오고 있어요…</div>';
+    document.getElementById('stats-strip').classList.add('hidden');
+
+    const params = new URLSearchParams({ q, sort, hide_bait: hideBait });
+    if (minP) params.set('min', minP);
+    if (maxP) params.set('max', maxP);
+
+    try {
+      const res = await fetch('api/search?' + params.toString());
+      const data = await res.json();
+      if (!data.ok && data.error) {
+        document.getElementById('res-heading').textContent = '조회 오류';
+        document.getElementById('results-box').innerHTML = `<div class="err">${esc(data.error)}</div>`;
+        return;
+      }
+      lastItems = data.items || [];
+      document.getElementById('res-heading').textContent = `중고나라 "${q}"`;
+      document.getElementById('res-sub').textContent = `${lastItems.length}건`;
+
+      if (data.stats) {
+        const st = document.getElementById('stats-strip');
+        st.classList.remove('hidden');
+        st.innerHTML = `
+          <div class="stat"><strong class="mono">${data.stats.count}건</strong><span>검색됨</span></div>
+          <div class="stat"><strong class="mono">${Math.round(data.stats.min/10000*10)/10}만</strong><span>최저가</span></div>
+          <div class="stat"><strong class="mono">${Math.round(data.stats.median/10000*10)/10}만</strong><span>중앙값</span></div>
+          <div class="stat"><strong class="mono">${Math.round(data.stats.avg/10000*10)/10}만</strong><span>평균가</span></div>
+        `;
+      }
+
+      if (!lastItems.length) {
+        document.getElementById('results-box').innerHTML = '<div class="empty">조건에 맞는 매물이 없어요. 가격 범위를 넓히거나 미끼글 숨기기를 꺼 보세요.</div>';
+        return;
+      }
+      document.getElementById('results-box').innerHTML = lastItems.map((it, idx) => `
+        <div class="item">
+          <div class="item-main">
+            <a class="item-title" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer" title="눌러서 매물/앱 열기">${esc(it.title)}</a>
+            <div class="item-meta">
+              <span class="badge ${badgeClass(it.market)}">${esc(it.market)}</span>
+              ${it.time ? `<span>${esc(it.time)}</span>` : ''}
+            </div>
+          </div>
+          <div class="item-actions">
+            <span class="item-price mono">${fmt(it.price)}</span>
+            <button class="btn btn-sm" data-save-idx="${idx}">+ 비교</button>
+          </div>
+        </div>
+      `).join('');
+    } catch (e) {
+      document.getElementById('res-heading').textContent = '연결 실패';
+      document.getElementById('results-box').innerHTML = '<div class="err">네트워크가 잠시 불안정해요. 다시 검색해 주세요.</div>';
+    }
+  }
+
+  function renderSaved() {
+    const arr = getSaved().sort((a, b) => (a.price || 10**12) - (b.price || 10**12));
+    document.getElementById('saved-count').textContent = arr.length;
+    const empty = document.getElementById('saved-empty');
+    const box = document.getElementById('saved-list');
+    if (!arr.length) { box.innerHTML = ''; empty.classList.remove('hidden'); return; }
+    empty.classList.add('hidden');
+    box.innerHTML = arr.map((it, idx) => `
+      <div class="item">
+        <div class="item-main">
+          ${it.url ? `<a class="item-title" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">${esc(it.title)}</a>` : `<div class="item-title">${esc(it.title)}</div>`}
+          <div class="item-meta">
+            <span class="badge ${badgeClass(it.market)}">${esc(it.market)}</span>
+            ${idx === 0 && it.price ? '<span style="color:#059669;font-weight:800;">최저가</span>' : ''}
+          </div>
+        </div>
+        <div class="item-actions">
+          <span class="item-price mono">${fmt(it.price)}</span>
+          <button class="btn btn-sm" data-del-id="${esc(it.id)}">삭제</button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function renderTips() {
+    document.getElementById('tips-list').innerHTML = TIPS.map(t => `
+      <div style="padding:9px 0;border-bottom:1px solid var(--border);">
+        <strong style="display:block;font-size:14px;">${t.t}</strong>
+        <span style="font-size:12px;color:var(--muted);">${t.d}</span>
+      </div>
+    `).join('');
+  }
+
+  // Events
+  document.getElementById('btn-search').addEventListener('click', doSearch);
+  document.getElementById('q-input').addEventListener('keydown', e => { if (e.key === 'Enter') doSearch(); });
+  document.getElementById('q-input').addEventListener('input', refreshPlatformOpen);
+  document.getElementById('region-input').addEventListener('input', refreshPlatformOpen);
+  document.getElementById('sort-sel').addEventListener('change', () => {
+    refreshPlatformOpen();
+    if (document.getElementById('q-input').value.trim()) doSearch();
+  });
+  document.getElementById('platform-sel').addEventListener('change', () => {
+    try { localStorage.setItem('used_last_platform', getPlatform()); } catch (e) {}
+    if (document.getElementById('q-input').value.trim()) doSearch();
+  });
+  document.getElementById('hide-bait').addEventListener('change', () => {
+    if (document.getElementById('q-input').value.trim()) doSearch();
+  });
+
+  document.getElementById('recent-chips').addEventListener('click', e => {
+    const c = e.target.closest('[data-chip]');
+    if (!c) return;
+    document.getElementById('q-input').value = c.dataset.chip;
+    doSearch();
+  });
+
+  document.getElementById('btn-clear-recents').addEventListener('click', () => {
+    try { localStorage.setItem('used_recent_v1', '[]'); } catch (e) {}
+    renderChips();
+    toast('최근 검색 기록을 지웠어요');
+  });
+
+  document.getElementById('results-box').addEventListener('click', e => {
+    const btn = e.target.closest('[data-save-idx]');
+    if (!btn) return;
+    const it = lastItems[parseInt(btn.dataset.saveIdx, 10)];
+    if (!it) return;
+    const cur = getSaved();
+    cur.push({ id: String(Date.now()) + Math.random().toString(36).slice(2,6), market: it.market, title: it.title, price: it.price, url: it.url });
+    setSaved(cur);
+    toast('비교함에 담았어요!');
+  });
+
+  document.getElementById('btn-add-item').addEventListener('click', () => {
+    const market = document.getElementById('add-market').value;
+    const title = document.getElementById('add-title').value.trim();
+    const price = parseInt(document.getElementById('add-price').value, 10) || null;
+    const url = document.getElementById('add-url').value.trim();
+    if (!title) { toast('상품명을 입력해 주세요'); return; }
+    const cur = getSaved();
+    cur.push({ id: String(Date.now()), market, title, price, url });
+    setSaved(cur);
+    document.getElementById('add-title').value = '';
+    document.getElementById('add-price').value = '';
+    document.getElementById('add-url').value = '';
+    toast('비교함에 추가했어요!');
+  });
+
+  document.getElementById('saved-list').addEventListener('click', e => {
+    const btn = e.target.closest('[data-del-id]');
+    if (!btn) return;
+    setSaved(getSaved().filter(x => x.id !== btn.dataset.delId));
+  });
+  document.getElementById('btn-clear-saved').addEventListener('click', () => {
+    setSaved([]); toast('비교함을 비웠어요');
+  });
+
+  function switchTab(name) {
+    ['search', 'saved', 'tips'].forEach(t => document.getElementById('tab-' + t).classList.toggle('hidden', t !== name));
+    document.querySelectorAll('.nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+  document.querySelectorAll('.nav button').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+
+  // Init
+  renderChips();
+  renderSaved();
+  renderTips();
+  try {
+    const lq = localStorage.getItem('used_last_query');
+    if (lq) document.getElementById('q-input').value = lq;
+    const lr = localStorage.getItem('used_last_region');
+    if (lr) document.getElementById('region-input').value = lr;
+    const lp = localStorage.getItem('used_last_platform');
+    if (lp) document.getElementById('platform-sel').value = lp;
+  } catch (e) {}
+  renderPlatformOpen('all');
+
+  // PWA: service worker registration + immediate update on page open
+  if ('serviceWorker' in navigator) {
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || reloaded) return;
+      reloaded = true;
+      window.location.reload();
+    });
+    navigator.serviceWorker.register('/sw.js').then((reg) => {
+      reg.update().catch(() => {});
+      reg.addEventListener('updatefound', () => {
+        const nw = reg.installing;
+        if (!nw) return;
+        nw.addEventListener('statechange', () => {
+          if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+            nw.postMessage({ type: 'SKIP_WAITING' });
+          }
+        });
+      });
+    }).catch(() => {});
+  }
+})();
+</script>
+</body>
+</html>
