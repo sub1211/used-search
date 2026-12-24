@@ -136,8 +136,6 @@ body { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
 .recent-empty { flex: 0 0 auto; font-size: 12px; color: var(--muted); padding: 6px 2px; }
 
 /* Market quick links */
-.platform-open { margin-bottom: 10px; }
-.platform-open .m-link { min-height: 52px; }
 .m-link {
   display: flex; flex-direction: column; justify-content: space-between;
   min-height: 58px; padding: 11px 14px;
@@ -258,7 +256,7 @@ body { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
   <div class="top-head">
     <div>
       <h1>중고 통합검색</h1>
-      <p>중고나라 실시간 조회 + 당근 · 번개장터 원탭 비교</p>
+      <p>중고나라 실시간 조회 + 3사 통합 목록 비교</p>
     </div>
   </div>
 
@@ -311,11 +309,10 @@ body { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
         <strong style="font-size:14px;" id="res-heading">중고나라 실시간 매물</strong>
         <span style="font-size:12px;color:var(--muted);" id="res-sub"></span>
       </div>
-      <div id="platform-open" class="platform-open hidden"></div>
       <div class="stats hidden" id="stats-strip"></div>
       <div class="notice hidden" id="geo-notice"></div>
       <div id="results-box">
-        <div class="empty">검색어를 입력하고 <strong>검색</strong>을 누르면 매물을 불러와요.<br><span style="font-size:12px;">당근·번개장터·네이버 중고카페는 위 <strong>플랫폼</strong>에서 골라 검색하면 바로 열기 버튼이 나타나요.</span></div>
+        <div class="empty">검색어를 입력하고 <strong>검색</strong>을 누르면 매물을 불러와요.<br><span style="font-size:12px;"><strong>전체 플랫폼</strong>은 중고나라 실시간 매물을, <strong>플랫폼</strong>을 골라 검색하면 3사 통합 목록에서 해당 플랫폼 매물만 아래에 보여 줘요.</span></div>
       </div>
     </div>
   </section>
@@ -563,32 +560,25 @@ body { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
     const eq = encodeURIComponent(q || '전기히터');
     const eqReg = encodeURIComponent((region ? region + ' ' : '') + (q || '전기히터'));
     const bSort = sort === 'low' ? 'price_asc' : (sort === 'high' ? 'price_desc' : 'date');
-    if (pf === 'daangn') return { cls: 'm-daangn', name: '당근에서 검색 결과 바로 열기', sub: region ? `${region} 매물 · 앱/웹으로 즉시 이동 ↗` : '전국 매물 · 앱/웹으로 즉시 이동 ↗', url: `https://www.daangn.com/kr/buy-sell/?search=${eq}&only_on_sale=true` };
-    if (pf === 'bunjang') return { cls: 'm-bunjang', name: '번개장터에서 검색 결과 바로 열기', sub: sort === 'low' ? '저가순 정렬 · 앱/웹으로 즉시 이동 ↗' : (sort === 'high' ? '고가순 정렬 · 앱/웹으로 즉시 이동 ↗' : '최신순 정렬 · 앱/웹으로 즉시 이동 ↗'), url: `https://m.bunjang.co.kr/search/products?q=${eq}&order=${bSort}` };
-    if (pf === 'naver') return { cls: 'm-naver', name: '네이버 중고카페 검색 결과 열기', sub: '최신 글 통합 · 앱/웹으로 즉시 이동 ↗', url: `https://search.naver.com/search.naver?where=article&query=${eqReg}+site%3Acafe.naver.com%2Fjoonggonara` };
+    if (pf === 'daangn') return { cls: 'm-daangn', url: `https://www.daangn.com/kr/buy-sell/?search=${eq}&only_on_sale=true` };
+    if (pf === 'bunjang') return { cls: 'm-bunjang', url: `https://m.bunjang.co.kr/search/products?q=${eq}&order=${bSort}` };
+    if (pf === 'naver') return { cls: 'm-naver', url: `https://search.naver.com/search.naver?where=article&query=${eqReg}+site%3Acafe.naver.com%2Fjoonggonara` };
     return null;
   }
 
-  function renderPlatformOpen(pf) {
-    const box = document.getElementById('platform-open');
+  // 플랫폼별 통합 목록에 없는 새 키워드: 자동 이동 없이 아래 목록 영역에 안내와 작은 수동 링크만 둔다.
+  function platformSearchBlock(pf) {
     const link = (pf === 'daangn' || pf === 'bunjang' || pf === 'naver') ? buildPlatformLink(pf) : null;
-    if (!link) {
-      box.classList.add('hidden');
-      box.innerHTML = '';
-      return;
-    }
-    box.classList.remove('hidden');
-    box.innerHTML = `
-      <a class="m-link ${link.cls}" href="${link.url}" target="_blank" rel="noopener noreferrer">
-        <span>${link.name}</span><small>${esc(link.sub)}</small>
-      </a>
+    const nm = PF_NAMES[pf] || pf;
+    return `
+      <div class="notice">
+        당근/번개장터는 서버 봇 차단으로 새 키워드 자동 수집이 제한돼요.<br>
+        <strong>레오에게 이 키워드 요청</strong>하시면 3사 목록을 바로 이 앱에 올려 드릴게요.
+      </div>
+      ${link && link.url ? `<div style="padding:8px 0 2px;">
+        <a class="btn btn-sm" href="${esc(link.url)}" target="_blank" rel="noopener noreferrer">${esc(nm)}에서 직접 검색 ↗</a>
+      </div>` : ''}
     `;
-  }
-
-  function refreshPlatformOpen() {
-    const box = document.getElementById('platform-open');
-    if (box.classList.contains('hidden')) return;
-    renderPlatformOpen(getPlatform());
   }
 
   function timeToSeconds(t) {
@@ -630,13 +620,13 @@ body { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
 
   function renderLeoResults() {
     if (!leoData) return;
-    const po = document.getElementById('platform-open');
-    po.classList.add('hidden');
-    po.innerHTML = '';
+    const pf = getPlatform();
     const items = getLeoFiltered();
     lastItems = items;
     const total = (leoData.items || []).length;
-    document.getElementById('res-heading').textContent = `3사 통합 · "${leoData.query}"`;
+    document.getElementById('res-heading').textContent = pf === 'all'
+      ? `3사 통합 · "${leoData.query}"`
+      : `${PF_NAMES[pf] || pf} · "${leoData.query}"`;
     const subParts = [items.length === total ? `${items.length}건` : `${items.length}건 / 전체 ${total}건`];
     if (leoData.updatedAt) subParts.push(`${leoData.updatedAt} 기준`);
     document.getElementById('res-sub').textContent = subParts.join(' · ');
@@ -644,6 +634,17 @@ body { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
     renderGeoNotice(items);
     const box = document.getElementById('results-box');
     if (!items.length) {
+      if (pf !== 'all' && pf !== 'joongna') {
+        const link = buildPlatformLink(pf);
+        const nm = PF_NAMES[pf] || pf;
+        box.innerHTML = `
+          <div class="notice">통합 목록에 <strong>${esc(nm)}</strong> 매물은 아직 없어요.<br>레오에게 이 키워드 요청하시면 찾아서 이 앱에 올려 드릴게요.</div>
+          ${link && link.url ? `<div style="padding:8px 0 2px;">
+            <a class="btn btn-sm" href="${esc(link.url)}" target="_blank" rel="noopener noreferrer">${esc(nm)}에서 직접 검색 ↗</a>
+          </div>` : ''}
+        `;
+        return;
+      }
       box.innerHTML = '<div class="empty">조건에 맞는 매물이 없어요. 필터나 가격 범위를 조정해 보세요.</div>';
       return;
     }
@@ -674,35 +675,18 @@ body { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
     }
     if (!hideBaitTouched) document.getElementById('hide-bait').checked = true;
     const pf = getPlatform();
-    renderPlatformOpen(pf);
     try { localStorage.setItem('used_last_region', document.getElementById('region-input').value.trim()); } catch (e) {}
     try { localStorage.setItem('used_last_max', document.getElementById('max-price').value.trim()); } catch (e) {}
     try { localStorage.setItem('used_last_platform', pf); } catch (e) {}
 
     if (pf !== 'all' && pf !== 'joongna') {
-      const link = buildPlatformLink(pf);
-      const names = { daangn: '당근', bunjang: '번개장터', naver: '네이버 중고카페' };
-      const nm = names[pf] || pf;
-      document.getElementById('platform-open').classList.add('hidden');
+      const nm = PF_NAMES[pf] || pf;
       document.getElementById('res-heading').textContent = `${nm} "${q}"`;
-      document.getElementById('res-sub').textContent = '원탭 다이렉트 이동';
+      document.getElementById('res-sub').textContent = '통합 목록에 없는 키워드';
       document.getElementById('stats-strip').classList.add('hidden');
       document.getElementById('geo-notice').classList.add('hidden');
-      document.getElementById('results-box').innerHTML = `
-        <div style="padding:8px 0 4px;">
-          <a class="m-link ${link ? link.cls : ''}" href="${link ? link.url : '#'}" target="_blank" rel="noopener noreferrer" style="margin-bottom:10px;">
-            <span style="font-size:15px;font-weight:800;">${nm} 검색 결과 즉시 열기 ↗</span>
-            <small>${esc(link ? link.sub : '')}</small>
-          </a>
-          <div class="notice">
-            <strong>원탭 검색 안내</strong><br>
-            ${nm}은(는) 외부 서버의 자동 목록 수집을 보안 정책으로 차단하고 있어, 입력하신 검색어와 조건으로 바로 열리도록 연결했어요. 위 버튼을 누르면 폰에 설치된 <strong>${nm} 앱(또는 웹 브라우저)</strong>으로 즉시 이동합니다.
-          </div>
-        </div>
-      `;
-      if (link && link.url) {
-        window.open(link.url, '_blank', 'noopener,noreferrer');
-      }
+      lastItems = [];
+      document.getElementById('results-box').innerHTML = platformSearchBlock(pf);
       return;
     }
 
@@ -810,7 +794,6 @@ body { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
       btn.classList.add('active');
       document.getElementById('sort-sel').value = 'distance';
       toast(okRev ? `현재 위치 반영: ${region} · 거리순` : `좌표 반영: ${region} · 거리순`);
-      refreshPlatformOpen();
       if (isLeoContext()) { renderLeoResults(); return; }
       if (document.getElementById('q-input').value.trim()) doSearch();
     }, (err) => {
@@ -825,8 +808,6 @@ body { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
   // Events
   document.getElementById('btn-search').addEventListener('click', doSearch);
   document.getElementById('q-input').addEventListener('keydown', e => { if (e.key === 'Enter') doSearch(); });
-  document.getElementById('q-input').addEventListener('input', refreshPlatformOpen);
-  document.getElementById('region-input').addEventListener('input', refreshPlatformOpen);
   document.getElementById('region-input').addEventListener('change', () => {
     if (document.getElementById('sort-sel').value === 'distance') {
       if (isLeoContext()) { renderLeoResults(); return; }
@@ -839,7 +820,6 @@ body { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
       toast(hasLoc ? '위치 정보가 있는 매물을 우선 정렬했어요' : '지역이나 내 위치를 먼저 설정해 주세요');
     }
     if (isLeoContext()) { renderLeoResults(); return; }
-    refreshPlatformOpen();
     if (document.getElementById('q-input').value.trim()) doSearch();
   });
   document.getElementById('btn-geo').addEventListener('click', useMyLocation);
@@ -932,7 +912,6 @@ body { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
     if (lp) document.getElementById('platform-sel').value = lp;
     if (getGeo()) document.getElementById('btn-geo').classList.add('active');
   } catch (e) {}
-  renderPlatformOpen('all');
 
   // PWA: service worker registration + immediate update on page open
   if ('serviceWorker' in navigator) {
