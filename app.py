@@ -74,6 +74,13 @@ def join_region_parts(*parts: str) -> str:
     return " ".join(out)
 
 
+def normalize_dong(name: str) -> str:
+    """'침산3동' 같은 행정동 번호를 뗀 통칭 '침산동'으로 다듬는다."""
+    s = (name or "").strip()
+    m = re.match(r"^(.*[^\d\s])\s*제?\d+동$", s)
+    return (m.group(1) + "동") if m else s
+
+
 def region_from_nominatim(addr: dict) -> dict:
     """Nominatim address에서 '대구 북구 침산동' 형태의 지역명을 만든다."""
     top = short_region_name(addr.get("city") or addr.get("province") or addr.get("state") or "")
@@ -90,7 +97,7 @@ def region_from_nominatim(addr: dict) -> dict:
     ):
         c = (cand or "").strip()
         if c and short_region_name(c) not in (top, short_region_name(district)):
-            dong = c
+            dong = normalize_dong(c)
             break
     return {
         "region": join_region_parts(top, district, dong),
@@ -101,7 +108,7 @@ def region_from_nominatim(addr: dict) -> dict:
 
 
 def region_from_bigdatacloud(data: dict) -> dict:
-    """BigDataCloud 역지오코딩 응답에서 '대구 북구 침산3동' 형태의 지역명을 만든다."""
+    """BigDataCloud 역지오코딩 응답에서 '대구 북구 침산동' 형태의 지역명을 만든다."""
     if str(data.get("countryCode") or "").upper() != "KR":
         return {"region": "", "city": "", "district": "", "dong": ""}
     admins = (data.get("localityInfo") or {}).get("administrative") or []
@@ -127,14 +134,14 @@ def region_from_bigdatacloud(data: dict) -> dict:
     for lvl in sorted(lv for lv in by_level if lv >= 8):
         for name in by_level[lvl]:
             if short_region_name(name) not in (top, short_region_name(district)):
-                dong = name
+                dong = normalize_dong(name)
                 break
         if dong:
             break
     if not dong:
         loc = str(data.get("locality") or "").strip()
         if loc and short_region_name(loc) not in (top, short_region_name(district)):
-            dong = loc
+            dong = normalize_dong(loc)
     return {
         "region": join_region_parts(top, district, dong),
         "city": top,
