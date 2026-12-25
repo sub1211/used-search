@@ -5,10 +5,16 @@ data-image / data-url)만 추출해 정규화된 JSON으로 내려준다.
 
 - 광고·배너·팝업·외부 리다이렉트 요소는 파싱 단계에서 읽지 않으며,
   결과 URL도 화이트리스트 도메인(video.twimg.com, pbs.twimg.com, x.com)만 통과시킨다.
+- twidouga 페이지의 '더 불러오기'가 쓰는 내부 API(api/videos.php?page=N, X-Api-Token)를
+  서버에서 대신 호출해 광고·카운트다운 없이 다음 페이지 영상을 내려준다.
+- 앱 잠금: 서버에서 PIN 해시를 검증하고 발급한 토큰이 있어야 /api/videos 를 내려준다.
 """
+import hashlib
+import hmac
 import html as html_lib
 import os
 import re
+import secrets
 import threading
 import time
 import urllib.parse
@@ -20,9 +26,18 @@ from flask import Flask, jsonify, request, send_from_directory
 app = Flask(__name__, static_folder="static")
 
 SOURCE_URL = "https://www.twidouga.net/ko/realtime_t1.php"
+API_URL = "https://www.twidouga.net/ko/api/videos.php"
 KST = timezone(timedelta(hours=9))
 CACHE_TTL = 60  # seconds
 FETCH_TIMEOUT = 12  # seconds
+MAX_PAGE = 5000
+
+# --- 앱 잠금 (4자리 PIN) ---
+# 클라이언트에는 PIN을 두지 않고, 서버에서 sha256 해시를 비교한다.
+_DEFAULT_PIN_HASH = hashlib.sha256(b"6035").hexdigest()
+TOKEN_TTL = 12 * 3600  # seconds
+_token_store = {}
+_token_lock = threading.Lock()
 
 HEADERS = {
     "User-Agent": (
@@ -39,7 +54,54 @@ THUMB_HOSTS = {"pbs.twimg.com"}
 TWEET_HOSTS = {"x.com", "www.x.com", "mobile.x.com", "twitter.com", "www.twitter.com", "mobile.twitter.com"}
 
 _cache = {"ts": 0.0, "payload": None}
+_page_cache = {}
 _cache_lock = threading.Lock()
+_api_token_cache = {"token": None, "ts": 0.0}
+_API_TOKEN_RE = re.compile(r'API_TOKEN\s*=\s*["\']([^"\']+)["\']')
+
+
+def _pin_hash():
+    """환경변수 APP_PIN_HASH(해시 직접) 또는 APP_PIN(평문 재정의)으로 PIN을 바꿀 수 있다."""
+    env_hash = (os.environ.get("APP_PIN_HASH") or "").strip().lower()
+    if env_hash:
+        return env_hash
+    env_pin = os.environ.get("APP_PIN")
+    if env_pin:
+        return hashlib.sha256(env_pin.encode("utf-8")).hexdigest()
+    return _DEFAULT_PIN_HASH
+
+
+def _issue_token():
+    tok = secrets.token_urlsafe(32)
+    now = time.time()
+    with _token_lock:
+        for key in [k for k, exp in _token_store.items() if exp < now]:
+            _token_store.pop(key, None)
+        _token_store[tok] = now + TOKEN_TTL
+    return tok
+
+
+def _request_token():
+    tok = (request.headers.get("X-App-Token") or "").strip()
+    if not tok:
+        auth = (request.headers.get("Authorization") or "").strip()
+        if auth.lower().startswith("bearer "):
+            tok = auth[7:].strip()
+    return tok
+
+
+def _token_valid(tok):
+    if not tok:
+        return False
+    now = time.time()
+    with _token_lock:
+        exp = _token_store.get(tok)
+        if exp is None:
+            return False
+        if exp < now:
+            _token_store.pop(tok, None)
+            return False
+    return True
 
 _SCRIPT_STYLE_RE = re.compile(
     r"<(script|style|iframe|noscript|ins)\b[^>]*>.*?</\1\s*>", re.I | re.S
@@ -244,8 +306,12 @@ def parse_videos(page_html):
                 "_fb_area": fb_area if lq_url else 0,
             })
 
-    # 같은 영상(쿼리 제외 URL 기준)은 1개로 합치고, 가장 높은 해상도를 videoUrl,
-    # 가장 낮은 해상도를 fallbackUrl로 남긴다.
+    return _finalize_items(raw)
+
+
+def _finalize_items(raw):
+    """같은 영상(쿼리 제외 URL 기준)은 1개로 합치고, 가장 높은 해상도를 videoUrl,
+    가장 낮은 해상도를 fallbackUrl로 남긴다."""
     order = []
     by_key = {}
     for r in raw:
@@ -299,8 +365,108 @@ def parse_videos(page_html):
     return items
 
 
+def parse_api_rows(rows):
+    """twidouga api/videos.php JSON 행을 페이지 HTML과 같은 화이트리스트 규칙으로 정규화한다."""
+    raw = []
+    for row in rows or []:
+        if not isinstance(row, dict):
+            continue
+        base_id = str(row.get("id") or "").strip()
+        if not re.fullmatch(r"\d+", base_id):
+            continue
+        tweet_id = str(row.get("tweetid") or "")
+        tweet_url = _clean_tweet_url(row.get("url") or "")
+        for n in range(1, 5):
+            suffix = "" if n == 1 else str(n)
+            video_url = _clean_video_url(row.get("video" + suffix) or "")
+            lq_url = _clean_video_url(row.get("video" + suffix + "_lq") or "")
+            if not video_url and lq_url:
+                video_url, lq_url = lq_url, ""
+            if not video_url:
+                continue
+            res, w, h, area = _res_info(video_url)
+            fb_res, fb_w, fb_h, fb_area = _res_info(lq_url) if lq_url else ("", 0, 0, 0)
+            if lq_url and lq_url == video_url:
+                lq_url, fb_area, fb_res = "", 0, ""
+            if lq_url and fb_area > area:
+                video_url, lq_url = lq_url, video_url
+                res, w, h, area, fb_res = fb_res, fb_w, fb_h, fb_area, res
+            thumb = _clean_thumb_url(row.get("image" + suffix) or "")
+            if not thumb and n == 1:
+                thumb = _clean_thumb_url(row.get("image") or "")
+            item_id = base_id if n == 1 else "%s-%d" % (base_id, n)
+            raw.append({
+                "id": item_id,
+                "tweetId": tweet_id,
+                "videoUrl": video_url,
+                "fallbackUrl": lq_url,
+                "thumb": thumb,
+                "tweetUrl": tweet_url,
+                "res": res,
+                "width": w,
+                "height": h,
+                "_area": area,
+                "_fb_area": fb_area if lq_url else 0,
+            })
+    return _finalize_items(raw)
+
+
+def _get_api_token(force=False):
+    """realtime_t1.php 페이지에 박힌 X-Api-Token을 읽어 둔다(30분 캐시)."""
+    now = time.time()
+    if not force and _api_token_cache["token"] and now - _api_token_cache["ts"] < 1800:
+        return _api_token_cache["token"]
+    resp = requests.get(SOURCE_URL, headers=HEADERS, timeout=FETCH_TIMEOUT)
+    if resp.status_code != 200:
+        raise RuntimeError("원본 페이지 오류 (HTTP %s)" % resp.status_code)
+    if not resp.encoding or resp.encoding.lower() == "iso-8859-1":
+        resp.encoding = resp.apparent_encoding or "utf-8"
+    m = _API_TOKEN_RE.search(resp.text)
+    if not m:
+        raise RuntimeError("원본 API 토큰을 찾지 못했어요")
+    _api_token_cache["token"] = m.group(1)
+    _api_token_cache["ts"] = time.time()
+    return _api_token_cache["token"]
+
+
+def _api_headers(token):
+    h = dict(HEADERS)
+    h["Accept"] = "application/json, text/javascript, */*; q=0.01"
+    h["X-Requested-With"] = "XMLHttpRequest"
+    h["Referer"] = SOURCE_URL
+    h["X-Api-Token"] = token
+    return h
+
+
+def _fetch_api_page(page):
+    token = _get_api_token()
+    resp = requests.get(API_URL, params={"page": page}, headers=_api_headers(token), timeout=FETCH_TIMEOUT)
+    if resp.status_code == 403:
+        token = _get_api_token(force=True)
+        resp = requests.get(API_URL, params={"page": page}, headers=_api_headers(token), timeout=FETCH_TIMEOUT)
+    if resp.status_code != 200:
+        raise RuntimeError("원본 응답 오류 (HTTP %s)" % resp.status_code)
+    try:
+        rows = resp.json()
+    except ValueError:
+        raise RuntimeError("원본 응답 형식 오류")
+    if not isinstance(rows, list):
+        raise RuntimeError("원본 응답 형식 오류")
+    items = parse_api_rows(rows)
+    has_more = len(rows) > 0
+    return {
+        "ok": True,
+        "page": page,
+        "count": len(items),
+        "hasMore": has_more,
+        "nextPage": page + 1 if has_more else None,
+        "fetchedAt": _kst_now_text(),
+        "items": items,
+    }
+
+
 def fetch_videos(force=False):
-    """캐시(60초)를 쓰거나 twidouga에서 새로 받아 정규화한다."""
+    """1페이지 목록(캐시 60초). twidouga 실시간 API를 먼저 쓰고, 실패하면 HTML 파싱으로 대체한다."""
     now = time.time()
     if not force and _cache["payload"] is not None and now - _cache["ts"] < CACHE_TTL:
         return _cache["payload"]
@@ -309,27 +475,59 @@ def fetch_videos(force=False):
         now = time.time()
         if not force and _cache["payload"] is not None and now - _cache["ts"] < CACHE_TTL:
             return _cache["payload"]
+        payload = None
         try:
-            resp = requests.get(SOURCE_URL, headers=HEADERS, timeout=FETCH_TIMEOUT)
-            if resp.status_code != 200:
-                raise RuntimeError("원본 응답 오류 (HTTP %s)" % resp.status_code)
-            if not resp.encoding or resp.encoding.lower() == "iso-8859-1":
-                resp.encoding = resp.apparent_encoding or "utf-8"
-            items = parse_videos(resp.text)
-            payload = {
-                "ok": True,
-                "count": len(items),
-                "fetchedAt": _kst_now_text(),
-                "items": items,
-            }
-            _cache["payload"] = payload
-            _cache["ts"] = time.time()
-            return payload
-        except Exception as exc:
-            # 실패 시 직전 캐시가 있으면 그대로 보여 준다.
-            if _cache["payload"] is not None:
-                return _cache["payload"]
-            raise exc
+            payload = _fetch_api_page(1)
+        except Exception:
+            payload = None
+        if payload is None:
+            try:
+                resp = requests.get(SOURCE_URL, headers=HEADERS, timeout=FETCH_TIMEOUT)
+                if resp.status_code != 200:
+                    raise RuntimeError("원본 응답 오류 (HTTP %s)" % resp.status_code)
+                if not resp.encoding or resp.encoding.lower() == "iso-8859-1":
+                    resp.encoding = resp.apparent_encoding or "utf-8"
+                items = parse_videos(resp.text)
+                has_more = len(items) > 0
+                payload = {
+                    "ok": True,
+                    "page": 1,
+                    "count": len(items),
+                    "hasMore": has_more,
+                    "nextPage": 2 if has_more else None,
+                    "fetchedAt": _kst_now_text(),
+                    "items": items,
+                }
+            except Exception as exc:
+                # 실패 시 직전 캐시가 있으면 그대로 보여 준다.
+                if _cache["payload"] is not None:
+                    return _cache["payload"]
+                raise exc
+        _cache["payload"] = payload
+        _cache["ts"] = time.time()
+        return payload
+
+
+def fetch_videos_page(page=1, force=False):
+    """page 1은 실시간 첫 페이지, 2 이상은 twidouga api/videos.php 의 다음 페이지."""
+    if page <= 1:
+        return fetch_videos(force=force)
+    now = time.time()
+    with _cache_lock:
+        ent = _page_cache.get(page)
+        if not force and ent and now - ent["ts"] < CACHE_TTL:
+            return ent["payload"]
+        try:
+            payload = _fetch_api_page(page)
+        except Exception:
+            if ent:
+                return ent["payload"]
+            raise
+        _page_cache[page] = {"ts": time.time(), "payload": payload}
+        if len(_page_cache) > 60:
+            for key in sorted(_page_cache, key=lambda p: _page_cache[p]["ts"])[: len(_page_cache) - 60]:
+                _page_cache.pop(key, None)
+        return payload
 
 
 @app.after_request
@@ -379,15 +577,58 @@ def health():
     return jsonify(ok=True)
 
 
+@app.post("/api/unlock")
+def api_unlock():
+    data = request.get_json(silent=True) or {}
+    pin = data.get("pin") if isinstance(data, dict) else None
+    if not isinstance(pin, str):
+        return jsonify(ok=False, error="wrong_pin"), 401
+    submitted = hashlib.sha256(pin.encode("utf-8")).hexdigest()
+    if not hmac.compare_digest(submitted, _pin_hash()):
+        return jsonify(ok=False, error="wrong_pin"), 401
+    return jsonify(ok=True, token=_issue_token())
+
+
+@app.post("/api/lock")
+def api_lock():
+    tok = _request_token()
+    if tok:
+        with _token_lock:
+            _token_store.pop(tok, None)
+    return jsonify(ok=True)
+
+
 @app.get("/api/videos")
 def api_videos():
+    if not _token_valid(_request_token()):
+        return jsonify(ok=False, error="locked"), 401
     force = request.args.get("force", "0") in ("1", "true", "yes")
     try:
-        payload = fetch_videos(force=force)
+        page = int(request.args.get("page", "1") or "1")
+    except (TypeError, ValueError):
+        page = 1
+    if page < 1:
+        page = 1
+    if page > MAX_PAGE:
+        return jsonify(
+            ok=False,
+            page=page,
+            count=0,
+            hasMore=False,
+            nextPage=None,
+            fetchedAt="",
+            items=[],
+            error="페이지 범위를 벗어났어요.",
+        ), 400
+    try:
+        payload = fetch_videos_page(page, force=force)
     except Exception as exc:
         return jsonify(
             ok=False,
+            page=page,
             count=0,
+            hasMore=False,
+            nextPage=None,
             fetchedAt="",
             items=[],
             error="실시간 영상 목록을 불러오지 못했어요: %s" % exc,

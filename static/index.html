@@ -34,6 +34,15 @@
       border-bottom: 1px solid rgba(255, 255, 255, 0.06);
     }
     .head-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; max-width: 1040px; margin: 0 auto; }
+    .head-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+    .lock-btn {
+      height: 32px; padding: 0 12px; border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.09); background: #171e2b;
+      color: #dbe4f0; font-size: 12.5px; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+      letter-spacing: -0.1px; transition: background 0.15s, transform 0.1s;
+    }
+    .lock-btn:active { transform: scale(0.95); background: #202a3b; }
     h1 {
       margin: 0; font-size: 19px; font-weight: 800; letter-spacing: -0.3px;
       display: flex; align-items: center; line-height: 1.2;
@@ -72,10 +81,77 @@
     #grid {
       display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
       align-items: start;
-      padding: 10px 8px calc(28px + env(safe-area-inset-bottom, 0px));
+      padding: 10px 8px 8px;
     }
     @media (min-width: 600px) {
-      #grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 12px 12px 32px; }
+      #grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 12px 12px 10px; }
+    }
+
+    /* 더 보기 */
+    #moreWrap {
+      display: flex; flex-direction: column; align-items: center; gap: 8px;
+      padding: 6px 12px calc(30px + env(safe-area-inset-bottom, 0px));
+    }
+    .more-btn {
+      min-width: 168px; height: 46px; padding: 0 22px; border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.12); background: #171e2b; color: #e9eef6;
+      font-size: 14px; font-weight: 800; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      transition: background 0.15s, transform 0.1s;
+    }
+    .more-btn:active { transform: scale(0.97); background: #202a3b; }
+    .more-btn:disabled { opacity: 0.65; cursor: default; }
+    .more-btn .spinner { width: 16px; height: 16px; border-width: 2px; }
+    .more-end { color: #7f8a9c; font-size: 12.5px; padding: 10px 0; }
+
+    /* PIN lock overlay */
+    .pin-overlay {
+      position: fixed; inset: 0; z-index: 3000; background: #0b0f17;
+      display: flex; align-items: center; justify-content: center;
+      padding: calc(env(safe-area-inset-top, 0px) + 24px) 24px calc(env(safe-area-inset-bottom, 0px) + 24px);
+    }
+    .pin-box { width: 100%; max-width: 320px; display: flex; flex-direction: column; align-items: center; }
+    .pin-lock-ico {
+      width: 56px; height: 56px; border-radius: 18px; display: flex; align-items: center; justify-content: center;
+      background: linear-gradient(135deg, #1d2940, #141c2b); border: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 26px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+    }
+    .pin-title { margin-top: 14px; font-size: 16px; font-weight: 800; color: #eef2f7; letter-spacing: -0.2px; }
+    .pin-dots-wrap { position: relative; height: 54px; width: 180px; margin: 12px 0 0; display: flex; align-items: center; justify-content: center; }
+    .pin-dots { display: flex; gap: 16px; }
+    .pin-dots .dot {
+      width: 15px; height: 15px; border-radius: 50%; border: 2px solid #4c5a70; background: transparent;
+      transition: background 0.12s, border-color 0.12s, transform 0.12s;
+    }
+    .pin-dots .dot.filled { background: #3ea6ff; border-color: #3ea6ff; transform: scale(1.08); }
+    .pin-input {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      background: transparent; border: 0; outline: none; opacity: 0;
+      color: transparent; caret-color: transparent; font-size: 16px; text-align: center;
+    }
+    .pin-msg { min-height: 20px; margin-top: 4px; font-size: 12.5px; font-weight: 600; color: #ff8a8a; text-align: center; }
+    .pin-pad { display: grid; grid-template-columns: repeat(3, 74px); gap: 12px; margin-top: 14px; }
+    .pin-key {
+      height: 62px; border-radius: 18px; border: 1px solid rgba(255, 255, 255, 0.08);
+      background: #171e2b; color: #eef2f7; font-size: 24px; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+      transition: background 0.12s, transform 0.08s;
+      -webkit-user-select: none; user-select: none;
+    }
+    .pin-key:active { background: #243047; transform: scale(0.95); }
+    .pin-key.fn { font-size: 13px; font-weight: 800; color: #9fb0c8; }
+    .pin-key.ok { background: linear-gradient(135deg, #2f8fff, #1f6fe0); border: none; color: #fff; font-size: 15px; }
+    .pin-box.shake { animation: pinShake 0.4s ease; }
+    @keyframes pinShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-9px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-6px); }
+      80% { transform: translateX(4px); }
+    }
+    @media (max-width: 340px) {
+      .pin-pad { grid-template-columns: repeat(3, 64px); gap: 9px; }
+      .pin-key { height: 56px; }
     }
     @media (min-width: 900px) {
       #grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -222,7 +298,10 @@
         <h1><span class="logo-dot">▶</span>실시간 영상</h1>
         <div class="sub" id="updatedAt">불러오는 중…</div>
       </div>
-      <button class="refresh" id="refreshBtn" type="button" aria-label="새로고침" title="새로고침"><span class="ico">↻</span></button>
+      <div class="head-actions">
+        <button class="lock-btn" id="lockBtn" type="button" aria-label="잠금" title="잠금">잠금</button>
+        <button class="refresh" id="refreshBtn" type="button" aria-label="새로고침" title="새로고침"><span class="ico">↻</span></button>
+      </div>
     </div>
     <nav class="tabs" role="tablist" aria-label="목록 구분">
       <button class="tab active" type="button" role="tab" aria-selected="true" data-tab="live">실시간</button>
@@ -233,6 +312,10 @@
 
   <main>
     <div id="grid" hidden></div>
+    <div id="moreWrap" hidden>
+      <button id="moreBtn" class="more-btn" type="button"><span class="spinner" id="moreSpinner" hidden></span><span id="moreBtnText">더 보기</span></button>
+      <div id="moreEnd" class="more-end" hidden>더 이상 불러올 영상이 없어요</div>
+    </div>
     <div id="state" aria-live="polite">
       <div class="spinner"></div>
       <p>영상을 불러오는 중…</p>
@@ -255,6 +338,34 @@
       <button class="m-btn" id="favBtn" type="button">☆ 즐겨찾기</button>
       <button class="m-btn primary" id="nextBtn" type="button">다음 영상 ▶</button>
       <a class="m-btn" id="originLink" href="#" target="_blank" rel="noopener noreferrer" hidden>원본 링크 ↗</a>
+    </div>
+  </div>
+
+  <div id="pin-lock-overlay" class="pin-overlay" role="dialog" aria-modal="true" aria-label="비밀번호 잠금">
+    <div class="pin-box" id="pinBox">
+      <div class="pin-lock-ico" aria-hidden="true">🔒</div>
+      <div class="pin-title">비밀번호 입력</div>
+      <div class="pin-dots-wrap">
+        <div class="pin-dots" id="pinDots" aria-hidden="true">
+          <span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span>
+        </div>
+        <input type="password" id="pinInput" class="pin-input" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="4자리 비밀번호">
+      </div>
+      <div class="pin-msg" id="pinMsg" aria-live="polite"></div>
+      <div class="pin-pad" id="pinPad">
+        <button class="pin-key" type="button" data-pin="1">1</button>
+        <button class="pin-key" type="button" data-pin="2">2</button>
+        <button class="pin-key" type="button" data-pin="3">3</button>
+        <button class="pin-key" type="button" data-pin="4">4</button>
+        <button class="pin-key" type="button" data-pin="5">5</button>
+        <button class="pin-key" type="button" data-pin="6">6</button>
+        <button class="pin-key" type="button" data-pin="7">7</button>
+        <button class="pin-key" type="button" data-pin="8">8</button>
+        <button class="pin-key" type="button" data-pin="9">9</button>
+        <button class="pin-key fn" type="button" data-pin="del" aria-label="지우기">지우기</button>
+        <button class="pin-key" type="button" data-pin="0">0</button>
+        <button class="pin-key ok" type="button" data-pin="ok">확인</button>
+      </div>
     </div>
   </div>
 
@@ -321,6 +432,10 @@
         fetchedAt: '',
         tab: 'live',
         loading: false,
+        page: 1,
+        hasMore: false,
+        nextPage: null,
+        loadingMore: false,
         favs: loadJSON(LS_FAVS, {}),
         watched: loadJSON(LS_WATCHED, []),
         watchedItems: loadJSON(LS_WATCHED_ITEMS, {}),
@@ -354,6 +469,26 @@
       var nextBtn = $('nextBtn');
       var originLink = $('originLink');
       var toastEl = $('toast');
+      var lockBtn = $('lockBtn');
+      var pinOverlay = $('pin-lock-overlay');
+      var pinBox = $('pinBox');
+      var pinDots = $('pinDots');
+      var pinInput = $('pinInput');
+      var pinMsg = $('pinMsg');
+      var pinPad = $('pinPad');
+      var moreWrap = $('moreWrap');
+      var moreBtn = $('moreBtn');
+      var moreSpinner = $('moreSpinner');
+      var moreBtnText = $('moreBtnText');
+      var moreEnd = $('moreEnd');
+      var pinDotEls = pinDots ? pinDots.querySelectorAll('.dot') : [];
+
+      // 잠금 토큰은 메모리에만 둔다(localStorage·sessionStorage 저장 금지).
+      // 새로 열거나 새로고침하면 다시 비밀번호를 입력해야 한다.
+      var appToken = null;
+      var pinValue = '';
+      var unlocking = false;
+      var hiddenAt = 0;
 
       var toastTimer = null;
       function toast(msg) {
@@ -618,6 +753,7 @@
         var list = activeList();
         gridEl.textContent = '';
         if (!list.length) {
+          updateMoreUI();
           if (state.loading && !state.items.length) {
             showState('loading');
             return;
@@ -630,6 +766,154 @@
         list.forEach(function (item) {
           gridEl.appendChild(buildCard(item, list));
         });
+        updateMoreUI();
+      }
+
+      // --- 잠금(PIN) ---
+      function updatePinDots() {
+        for (var i = 0; i < pinDotEls.length; i++) {
+          pinDotEls[i].classList.toggle('filled', i < pinValue.length);
+        }
+      }
+
+      function setPinMessage(msg) {
+        pinMsg.textContent = msg || '';
+      }
+
+      function resetPin() {
+        pinValue = '';
+        pinInput.value = '';
+        updatePinDots();
+      }
+
+      function showShake() {
+        pinBox.classList.remove('shake');
+        void pinBox.offsetWidth;
+        pinBox.classList.add('shake');
+        setTimeout(function () { pinBox.classList.remove('shake'); }, 450);
+      }
+
+      function showLock() {
+        pinOverlay.hidden = false;
+        document.body.classList.add('modal-open');
+        showState('');
+        resetPin();
+        setPinMessage('');
+        try { pinInput.focus(); } catch (e) {}
+      }
+
+      function hideLock() {
+        pinOverlay.hidden = true;
+        document.body.classList.remove('modal-open');
+        try { pinInput.blur(); } catch (e) {}
+      }
+
+      function failPin() {
+        showShake();
+        setPinMessage('비밀번호가 올바르지 않습니다.');
+        resetPin();
+        try { pinInput.focus(); } catch (e) {}
+      }
+
+      function submitPin() {
+        if (unlocking) return;
+        if (pinValue.length !== 4) return;
+        unlocking = true;
+        var submitted = pinValue;
+        fetch('/api/unlock', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pin: submitted }),
+          cache: 'no-store'
+        })
+          .then(function (res) {
+            return res.json().then(function (data) { return { status: res.status, data: data }; });
+          })
+          .then(function (result) {
+            var data = result.data || {};
+            if (result.status === 200 && data.ok && data.token) {
+              appToken = data.token;
+              resetPin();
+              setPinMessage('');
+              hideLock();
+              loadVideos(false);
+            } else {
+              failPin();
+            }
+          })
+          .catch(function () {
+            setPinMessage('연결에 실패했습니다. 다시 시도해 주세요.');
+            resetPin();
+          })
+          .then(function () {
+            unlocking = false;
+          });
+      }
+
+      function addPinDigit(d) {
+        if (unlocking || pinOverlay.hidden) return;
+        if (pinValue.length >= 4) return;
+        pinValue += d;
+        pinInput.value = pinValue;
+        updatePinDots();
+        setPinMessage('');
+        if (pinValue.length === 4) submitPin();
+      }
+
+      function deletePinDigit() {
+        if (unlocking || pinOverlay.hidden) return;
+        pinValue = pinValue.slice(0, -1);
+        pinInput.value = pinValue;
+        updatePinDots();
+      }
+
+      function lockApp() {
+        var tok = appToken;
+        appToken = null;
+        // 재생 중인 영상 정지 + 플레이어 정리
+        try { playerEl.pause(); } catch (e) {}
+        playerEl.removeAttribute('src');
+        playerEl.poster = '';
+        try { playerEl.load(); } catch (e) {}
+        playerMsgEl.hidden = true;
+        modalEl.hidden = true;
+        state.modalOpen = false;
+        state.modalItem = null;
+        state.modalList = [];
+        state.modalIdx = -1;
+        state.usingFallback = false;
+        // 목록을 비운다.
+        state.items = [];
+        state.fetchedAt = '';
+        state.page = 1;
+        state.hasMore = false;
+        state.nextPage = null;
+        state.loading = false;
+        state.loadingMore = false;
+        gridEl.textContent = '';
+        gridEl.hidden = true;
+        updateMeta();
+        updateMoreUI();
+        document.body.classList.remove('modal-open');
+        showLock();
+        if (tok) {
+          fetch('/api/lock', { method: 'POST', headers: { 'X-App-Token': tok }, cache: 'no-store' }).catch(function () {});
+        }
+      }
+
+      // --- 더 보기 ---
+      function updateMoreUI() {
+        if (!moreWrap) return;
+        var isLive = state.tab === 'live';
+        var canMore = isLive && state.items.length > 0 && (state.hasMore || state.loadingMore);
+        var ended = isLive && state.items.length > 0 && !state.hasMore && state.page > 1;
+        moreWrap.hidden = !(canMore || ended);
+        moreBtn.hidden = !canMore;
+        moreEnd.hidden = !ended;
+        if (!canMore) return;
+        moreBtn.disabled = state.loadingMore;
+        moreSpinner.hidden = !state.loadingMore;
+        moreBtnText.textContent = state.loadingMore ? '불러오는 중…' : '더 보기';
       }
 
       function loadVideos(force) {
@@ -639,14 +923,20 @@
         refreshBtn.disabled = true;
         if (!state.items.length) showState('loading');
 
-        var url = force ? '/api/videos?force=1' : '/api/videos';
-        fetch(url, { cache: 'no-store' })
+        var url = force ? '/api/videos?page=1&force=1' : '/api/videos?page=1';
+        var headers = appToken ? { 'X-App-Token': appToken } : {};
+        fetch(url, { cache: 'no-store', headers: headers })
           .then(function (res) {
+            if (res.status === 401) return { status: 401, data: {} };
             return res.json().then(function (data) {
               return { status: res.status, data: data };
             });
           })
           .then(function (result) {
+            if (result.status === 401) {
+              lockApp();
+              return;
+            }
             var data = result.data || {};
             if (!data.ok) throw new Error(data.error || ('HTTP ' + result.status));
             var arr = (Object.prototype.toString.call(data.items) === '[object Array]') ? data.items : [];
@@ -660,9 +950,14 @@
             });
             state.items = clean;
             state.fetchedAt = (typeof data.fetchedAt === 'string') ? data.fetchedAt : '';
+            state.page = (typeof data.page === 'number' && data.page > 0) ? data.page : 1;
+            state.hasMore = !!data.hasMore;
+            state.nextPage = (typeof data.nextPage === 'number') ? data.nextPage : (state.hasMore ? state.page + 1 : null);
+            state.loadingMore = false;
             updateMeta();
             renderGrid();
             updateCounts();
+            updateMoreUI();
           })
           .catch(function (err) {
             if (!state.items.length) {
@@ -675,6 +970,67 @@
             state.loading = false;
             refreshBtn.classList.remove('spinning');
             refreshBtn.disabled = false;
+          });
+      }
+
+      function loadMoreVideos() {
+        if (state.loading || state.loadingMore || !state.hasMore) return;
+        if (state.tab !== 'live') return;
+        var nextPage = state.nextPage || (state.page + 1);
+        state.loadingMore = true;
+        updateMoreUI();
+        fetch('/api/videos?page=' + encodeURIComponent(String(nextPage)), {
+          cache: 'no-store',
+          headers: appToken ? { 'X-App-Token': appToken } : {}
+        })
+          .then(function (res) {
+            if (res.status === 401) return { status: 401, data: {} };
+            return res.json().then(function (data) { return { status: res.status, data: data }; });
+          })
+          .then(function (result) {
+            if (result.status === 401) {
+              lockApp();
+              return;
+            }
+            var data = result.data || {};
+            if (!data.ok) throw new Error(data.error || ('HTTP ' + result.status));
+            var arr = (Object.prototype.toString.call(data.items) === '[object Array]') ? data.items : [];
+            var usedIds = {};
+            var usedVids = {};
+            state.items.forEach(function (it) {
+              usedIds[it.id] = true;
+              usedVids[it.videoUrl.split('/vid/')[0]] = true;
+            });
+            var added = [];
+            arr.forEach(function (raw, i) {
+              var it = sanitizeItem(raw, state.items.length + i + 1);
+              if (!it || usedIds[it.id]) return;
+              var vkey = it.videoUrl.split('/vid/')[0];
+              if (usedVids[vkey]) return;
+              usedIds[it.id] = true;
+              usedVids[vkey] = true;
+              it.index = state.items.length + added.length + 1;
+              added.push(it);
+            });
+            state.page = (typeof data.page === 'number' && data.page > 0) ? data.page : nextPage;
+            state.hasMore = !!data.hasMore;
+            state.nextPage = (typeof data.nextPage === 'number') ? data.nextPage : (state.hasMore ? state.page + 1 : null);
+            if (added.length) {
+              state.items = state.items.concat(added);
+              if (state.tab === 'live') {
+                added.forEach(function (it) { gridEl.appendChild(buildCard(it, state.items)); });
+                updateMeta();
+              } else {
+                renderGrid();
+              }
+            }
+          })
+          .catch(function (err) {
+            toast((err && err.message) ? ('더 불러오지 못했어요: ' + err.message) : '더 불러오지 못했어요.');
+          })
+          .then(function () {
+            state.loadingMore = false;
+            updateMoreUI();
           });
       }
 
@@ -797,6 +1153,50 @@
 
       // --- events ---
       refreshBtn.addEventListener('click', function () { loadVideos(true); });
+      lockBtn.addEventListener('click', function () { lockApp(); });
+      moreBtn.addEventListener('click', loadMoreVideos);
+
+      pinPad.addEventListener('click', function (ev) {
+        var node = ev.target;
+        while (node && node !== pinPad && !(node.getAttribute && node.getAttribute('data-pin'))) {
+          node = node.parentNode;
+        }
+        if (!node || node === pinPad) return;
+        var key = node.getAttribute('data-pin');
+        if (key === 'del') deletePinDigit();
+        else if (key === 'ok') submitPin();
+        else if (/^[0-9]$/.test(key || '')) addPinDigit(key);
+      });
+
+      pinInput.addEventListener('input', function () {
+        var digits = String(pinInput.value || '').replace(/[^0-9]/g, '').slice(0, 4);
+        pinValue = digits;
+        pinInput.value = digits;
+        updatePinDots();
+        setPinMessage('');
+        if (digits.length === 4) submitPin();
+      });
+
+      document.addEventListener('keydown', function (ev) {
+        if (pinOverlay.hidden) return;
+        if (document.activeElement === pinInput) return;
+        if (/^[0-9]$/.test(ev.key)) { ev.preventDefault(); addPinDigit(ev.key); }
+        else if (ev.key === 'Backspace') { ev.preventDefault(); deletePinDigit(); }
+        else if (ev.key === 'Enter') { ev.preventDefault(); submitPin(); }
+      });
+
+      document.addEventListener('visibilitychange', function () {
+        if (document.hidden) {
+          hiddenAt = Date.now();
+          return;
+        }
+        var away = hiddenAt ? (Date.now() - hiddenAt) : 0;
+        hiddenAt = 0;
+        // 5초 이상 백그라운드에 있다가 돌아오면 자동 재잠금(전체화면 전환 오작동 방지)
+        if (away >= 5000 && pinOverlay.hidden) {
+          lockApp();
+        }
+      });
 
       Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
         b.addEventListener('click', function () { setTab(b.getAttribute('data-tab')); });
@@ -850,7 +1250,8 @@
 
       // --- init ---
       updateCounts();
-      loadVideos(false);
+      updateMoreUI();
+      showLock();
     })();
   </script>
 </body>
