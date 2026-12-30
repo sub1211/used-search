@@ -1,7 +1,7 @@
-// 실시간 영상 목록 service worker (v2)
+// 실시간 영상 목록 service worker (v3)
 // Network-first: always try the network first so a new deploy shows up immediately.
 // /api/ requests are never cached (live video list). Cross-origin media is not touched.
-const CACHE_NAME = 'video-list-v2';
+const CACHE_NAME = 'video-list-v3';
 const CACHEABLE = /^\/($|index\.html$|manifest\.json$|icon.*\.(png|svg)$|sw\.js$)/;
 
 self.addEventListener('install', () => {

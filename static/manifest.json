@@ -1,6 +1,6 @@
 {
-  "name": "실시간 영상 목록",
-  "short_name": "영상목록",
+  "name": "중고검색",
+  "short_name": "중고검색",
   "description": "실시간으로 올라오는 영상을 미리보기로 보고 앱 안에서 바로 재생하는 뷰어",
   "start_url": "/",
   "scope": "/",
