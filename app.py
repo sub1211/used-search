@@ -12,9 +12,12 @@ data-image / data-url)만 추출해 정규화된 JSON으로 내려준다.
 import hashlib
 import hmac
 import html as html_lib
+import json
 import os
 import re
 import secrets
+import shutil
+import subprocess
 import threading
 import time
 import urllib.parse
@@ -22,6 +25,14 @@ from datetime import datetime, timedelta, timezone
 
 import requests
 from flask import Flask, jsonify, request, send_from_directory
+
+try:
+    from curl_cffi import requests as curl_requests
+except Exception:  # curl_cffi 미설치 시 curl 서브프로세스/requests 로 폴백
+    curl_requests = None
+
+_CURL_BIN = shutil.which("curl")
+_IMPERSONATE = "chrome"
 
 app = Flask(__name__, static_folder="static")
 
@@ -42,7 +53,7 @@ _token_lock = threading.Lock()
 HEADERS = {
     "User-Agent": (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
     ),
     "Accept-Language": "ko-KR,ko;q=0.9",
     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
@@ -58,6 +69,77 @@ _page_cache = {}
 _cache_lock = threading.Lock()
 _api_token_cache = {"token": None, "ts": 0.0}
 _API_TOKEN_RE = re.compile(r'API_TOKEN\s*=\s*["\']([^"\']+)["\']')
+
+
+class _HttpResult:
+    def __init__(self, status_code, text):
+        self.status_code = status_code
+        self.text = text
+
+    def json(self):
+        return json.loads(self.text)
+
+
+def _tw_get_curl(url, headers, timeout):
+    """curl 서브프로세스(HTTP/2)로 원본 페이지/API를 받아 온다."""
+    cmd = [_CURL_BIN, "-sS", "-L", "--http2", "--compressed", "--max-time", str(int(timeout))]
+    for key, value in headers.items():
+        cmd.extend(["-H", "%s: %s" % (key, value)])
+    cmd.extend(["-w", "\n%{http_code}", url])
+    out = subprocess.run(cmd, capture_output=True, timeout=timeout + 5)
+    if out.returncode != 0:
+        err = out.stderr.decode("utf-8", "replace").strip()
+        raise RuntimeError("curl 실패 (code %s): %s" % (out.returncode, err[:200]))
+    raw = out.stdout
+    idx = raw.rfind(b"\n")
+    if idx < 0:
+        raise RuntimeError("curl 응답 형식 오류")
+    body = raw[:idx]
+    status = int(raw[idx + 1:].decode("ascii", "replace").strip() or "0")
+    return _HttpResult(status, body.decode("utf-8", "replace"))
+
+
+def _tw_get(url, headers, params=None, timeout=FETCH_TIMEOUT):
+    """twidouga.net 요청용 HTTP 클라이언트.
+
+    Cloudflare 가 Python requests 의 TLS/HTTP1.1 핑거프린트를 403 으로 막기 때문에
+    브라우저 TLS 핑거프린트를 흉내 내는 curl_cffi(impersonate=chrome)를 우선 사용하고,
+    실패하면 curl 서브프로세스(HTTP/2), 마지막으로 requests 순으로 폴백한다.
+    """
+    full_url = url
+    if params:
+        sep = "&" if "?" in full_url else "?"
+        full_url = full_url + sep + urllib.parse.urlencode(params)
+    last_exc = None
+    if curl_requests is not None:
+        try:
+            # impersonate 의 브라우저 핑거프린트와 User-Agent 가 어긋나면 Cloudflare 가
+            # 챌린지를 걸므로, curl_cffi 에서는 UA 헤더를 덮어쓰지 않고 기본값을 쓰게 한다.
+            cffi_headers = {k: v for k, v in headers.items() if k.lower() != "user-agent"}
+            resp = curl_requests.get(
+                full_url, headers=cffi_headers, impersonate=_IMPERSONATE, timeout=timeout
+            )
+            challenge = resp.status_code == 403 and (
+                "just a moment" in (resp.text or "").lower()
+                or "cf-mitigated" in (resp.headers.get("cf-mitigated") or "").lower()
+            )
+            if not challenge:
+                return _HttpResult(resp.status_code, resp.text)
+            last_exc = RuntimeError("Cloudflare 챌린지 (HTTP 403)")
+        except Exception as exc:
+            last_exc = exc
+    if _CURL_BIN:
+        try:
+            return _tw_get_curl(full_url, headers, timeout)
+        except Exception as exc:
+            last_exc = exc
+    try:
+        resp = requests.get(full_url, headers=headers, timeout=timeout)
+        return _HttpResult(resp.status_code, resp.text)
+    except Exception as exc:
+        if last_exc is not None:
+            raise RuntimeError("원본 요청 실패: %s" % exc) from exc
+        raise
 
 
 def _pin_hash():
@@ -416,11 +498,9 @@ def _get_api_token(force=False):
     now = time.time()
     if not force and _api_token_cache["token"] and now - _api_token_cache["ts"] < 1800:
         return _api_token_cache["token"]
-    resp = requests.get(SOURCE_URL, headers=HEADERS, timeout=FETCH_TIMEOUT)
+    resp = _tw_get(SOURCE_URL, HEADERS)
     if resp.status_code != 200:
         raise RuntimeError("원본 페이지 오류 (HTTP %s)" % resp.status_code)
-    if not resp.encoding or resp.encoding.lower() == "iso-8859-1":
-        resp.encoding = resp.apparent_encoding or "utf-8"
     m = _API_TOKEN_RE.search(resp.text)
     if not m:
         raise RuntimeError("원본 API 토큰을 찾지 못했어요")
@@ -440,10 +520,10 @@ def _api_headers(token):
 
 def _fetch_api_page(page):
     token = _get_api_token()
-    resp = requests.get(API_URL, params={"page": page}, headers=_api_headers(token), timeout=FETCH_TIMEOUT)
+    resp = _tw_get(API_URL, _api_headers(token), params={"page": page})
     if resp.status_code == 403:
         token = _get_api_token(force=True)
-        resp = requests.get(API_URL, params={"page": page}, headers=_api_headers(token), timeout=FETCH_TIMEOUT)
+        resp = _tw_get(API_URL, _api_headers(token), params={"page": page})
     if resp.status_code != 200:
         raise RuntimeError("원본 응답 오류 (HTTP %s)" % resp.status_code)
     try:
@@ -482,11 +562,9 @@ def fetch_videos(force=False):
             payload = None
         if payload is None:
             try:
-                resp = requests.get(SOURCE_URL, headers=HEADERS, timeout=FETCH_TIMEOUT)
+                resp = _tw_get(SOURCE_URL, HEADERS)
                 if resp.status_code != 200:
                     raise RuntimeError("원본 응답 오류 (HTTP %s)" % resp.status_code)
-                if not resp.encoding or resp.encoding.lower() == "iso-8859-1":
-                    resp.encoding = resp.apparent_encoding or "utf-8"
                 items = parse_videos(resp.text)
                 has_more = len(items) > 0
                 payload = {
